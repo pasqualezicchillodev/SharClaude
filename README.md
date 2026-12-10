@@ -17,7 +17,10 @@ A small always-on-top desktop mascot for Windows 11 that tracks your Claude Code
 Windows 11, Python 3.12, **PySide6** (includes Qt WebEngine), and **Pillow**.
 
 ```powershell
+git clone https://github.com/pasqualezicchillodev/SharClaude.git
+cd SharClaude
 pip install -r requirements.txt
+.\install-hooks.ps1
 ```
 
 Launch without a console window (double-click `mascotte.pyw`, or run):
@@ -91,9 +94,6 @@ Tests exercise permission responses, question answers, timeouts, missing app fal
 - Stale sessions expire after 1 hour of inactivity, cleaned up when the next event arrives.
 - Each hook event incurs ~0.1 s of Python startup overhead.
 - When multiple Windows Terminal or VS Code windows belong to the same process, clicking the pill raises the top-most window rather than a specific tab or secondary window.
-
-## Known Limitations
-
 - **Interrupted replies**: if you stop Claude mid-reply (Esc), Claude Code sends no `Stop` event, so the mascot can stay on *working* until the next prompt or until the session ends.
 - **Updating from `mascotte-claude`**: the app data folder moved from `%LOCALAPPDATA%\mascotte-claude` to `%LOCALAPPDATA%\SharClaude`; it is moved automatically on the first start with the mascot closed. Run `install-hooks.ps1` again after moving the repository folder: it updates the existing hooks' path.
 
