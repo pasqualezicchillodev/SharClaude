@@ -58,7 +58,7 @@ The default mascot is **Claudio**, a purple shark bundled as a Codex-compatible 
 
 ### Codex Pet Packs (Sprite Sheets)
 
-You can also use Codex pet packs (`.codex-pet.zip` archives or extracted folders containing `pet.json`), such as those shared on [codex-pets.net](https://codex-pets.net) (unofficial community site): an 8-column sprite sheet with `192×208` cells in either v1 (9 rows) or v2 (11 rows, `spriteVersionNumber: 2` in `pet.json`). Many community pets depict third-party characters—keep them for personal use only (for example in `Documents\mascotte-skins`) and never commit them to the repository.
+The mascot is compatible with Codex pets: any Codex pet pack (`.codex-pet.zip` archive or extracted folder containing `pet.json`) works as is, in both sprite sheet formats, v1 (8 columns × 9 rows of `192×208` cells) and v2 (11 rows, `spriteVersionNumber: 2` in `pet.json`). Many pets depict third-party characters: keep them for personal use only (for example in `Documents\mascotte-skins`) and never commit them to the repository.
 
 - **Tray menu**: lists `.codex-pet.zip` files and extracted folders (with `pet.json`) found in `Documents\mascotte-skins`.
 - **CLI**: `pythonw mascotte.pyw --pet <zip-or-folder>`, `--pet svg`, or `--pet claudio`.
@@ -71,6 +71,7 @@ Your choice persists in `%LOCALAPPDATA%\mascotte-claude\aspetto.json`. State-to-
 - The named pipe is secured with a random 32-byte key stored in `%LOCALAPPDATA%\mascotte-claude\chiave` (`multiprocessing.connection` mutual auth).
 - `server.py` manages session state (`stato.py`) and the permission request queue. `mascotte.pyw` hosts the transparent PySide6 / Qt WebEngine window and exposes Python slots to `ui/app.js` via `QWebChannel` (`ponte`); `aspetto.py` handles preferences, scale clamping, and hit-testing.
 - **Session window lookup (`finestre.py`)**: on a session's first event, the server reads the hook client PID from the pipe and walks its ancestor processes up to `explorer.exe` to find the first visible top-level window (VS Code, directly launched Windows Terminal, or classic console). If no ancestor owns a visible window—for example when Windows Terminal is launched as the default terminal from a shortcut—it falls back to attaching briefly to an ancestor's console (`AttachConsole` / `GetConsoleWindow` / `GetAncestor(GA_ROOTOWNER)`) to locate the hosting terminal window.
+- **Fixed-size window**: the window already reserves room for the largest bubble, so opening, closing or switching the bubble never resizes it (a resize used to draw the mascot in the wrong place for one frame). It is resized only when the mascot scale changes or an unusually tall request arrives; the empty area is click-through.
 - **Click-through**: `ui/app.js` reports the bounding rectangles of the mascot, pill, and card; every 80 ms Python checks the cursor position and toggles `WS_EX_TRANSPARENT`.
 
 ## Tests
