@@ -1,0 +1,20 @@
+# Roadmap
+
+## Implemented
+- **Transparent PySide6 window (`mascotte.pyw`, `aspetto.py`)**: always-on-top frameless overlay with click-through polling (`WS_EX_TRANSPARENT`), manual dragging, persistent bottom-right anchor, and *Ctrl + mouse wheel* live scaling (default `2.25`, `0.5`–`8`).
+- **Bubble & card layout (`ui/stile.css`, `ui/app.js`)**: Dracula theme, permission card stacked above a two-line pill (project name on top, status/tool below), and a corner button to collapse/restore the pill while keeping permission cards visible.
+- **Idle bubble (`ui/app.js`)**: shows «Claudio» and «nessuna sessione attiva» when no session is active, with the collapse button always available.
+- **Default Claudio sprite pack (`ui/skin/claudio.codex-pet.zip`)**: built-in Codex-compatible v1 sprite pack (8×9 grid of `192×208` cells) rendered on `<canvas>` at 8 FPS per state (with `prefers-reduced-motion` support), selectable alongside the SVG skin (`--pet svg`) and additional Codex pet packs in the tray *Mascotte* menu.
+- **Codex pet pack compatibility (`pet.py`, `aspetto.py`)**: supports both v1 (9 rows) and v2 (11 rows, `spriteVersionNumber: 2`) sprite sheets with `192×208` cells, auto-fallback to Claudio if a grid is invalid (syncing the tray checkmark), and listing both `.codex-pet.zip` archives and extracted pet folders (with `pet.json`) in the tray menu.
+- **Click pill to focus window (`finestre.py`, `server.py`, `stato.py`, `hook.py`)**: process-ancestor lookup while the hook waits up to 0.5 s on the pipe, dead-handle detection and clearing, `ShowWindowAsync` restore, exclusion of the mascot's own windows, and `AttachConsole` / `GetConsoleWindow` / `GA_ROOTOWNER` fallback for Windows Terminal opened as the default terminal.
+- **Standalone hook scripts (`hooks_settings.py`, `install-hooks.ps1`, `uninstall-hooks.ps1`)**: idempotent install/uninstall of the 12 Claude Code hooks with timestamped backups, preserving unrelated hooks and settings.
+- **Build & repository hygiene (`build.ps1`, `LICENSE`, `README.md`, `COMMANDS.md`)**: MIT license added (`LICENSE-COUCOU.txt` retained for adapted Coucou code/CSS), unused Qt modules/debug/locales pruned from `dist\Claudio`, all docs aligned in English, no third-party pet assets or personal paths in tracked files.
+
+## Next Steps
+1. **Release decisions & publishing**:
+   - Confirm final app name, custom icon, and optional sounds (deciding whether to rename internal `mascotte-claude` identifiers, app data folder, pipe name, and hook matching).
+   - Decide whether to include `ui/skin/claudio.codex-pet.zip` (generated from a Gemini image) in the public repository and release binary.
+   - Confirm idle bubble wording/behavior.
+   - Optional Python-free `hook.exe` (depends on final internal name for `hooks_settings.py` matching).
+   - Create initial git commit and publish GitHub repository/release.
+2. **Custom user appearance**: allow users to load their own custom image as a mascot skin.

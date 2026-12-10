@@ -1,0 +1,275 @@
+/*
+ * Stile di card, pulsanti, pill e animazioni preso da Coucou
+ * (windows/src/style.css, windows/src/pill/pill.css, windows/src/core/layout.ts),
+ * https://github.com/Louis-CFM/coucou
+ * Copyright (c) 2026 Louis Raillé — licenza MIT, testo completo in LICENSE-COUCOU.txt.
+ * Adattamenti: l'isola nera di Coucou qui è una finestra flottante e trascinabile invece
+ * del notch, su sfondo trasparente (si vedono solo mascotte, card e pill); pulsanti senza
+ * scorciatoie da tastiera (la finestra non prende il fuoco).
+ */
+
+:root {
+  color-scheme: dark;
+  --font: system-ui, "Segoe UI Variable Text", "Segoe UI", "Segoe UI Emoji", sans-serif;
+  --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  /* Tema Dracula (draculatheme.com): fondo, riga corrente, testo, commento e accenti.
+     --dim e --dim-2 sono il testo schiarito verso il fondo: il «commento» #6272a4 su
+     #282a36 non basta per il testo piccolo, resta per prompt e puntino a riposo. */
+  --ink: #f8f8f2;
+  --ink-2: #f8f8f2;
+  --dim: #b6bad0;
+  --dim-2: #b6bad0;
+  --dim-3: #6272a4;
+  --card: #282a36;
+  --card-flat: #282a36;
+  --linea: #44475a;
+  --fondo-code: #21222c;
+  --purple: #bd93f9;
+  --pink: #ff79c6;
+  --red: #ff5555;
+  --red-text: #ff5555;
+  --green: #50fa7b;
+  --amber: #ffb86c;
+  --cyan: #8be9fd;
+  --indigo: #6366f1;
+  /* Colori della "wash" sul fondo della card (layout.ts, washRGBA). */
+  --wash-amber: rgba(255, 184, 108, 0.30);
+}
+
+/* Finestra trasparente: ogni elemento ha il suo fondo, il resto lascia vedere il desktop. */
+html, body {
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+  font-family: var(--font);
+  color: var(--ink);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tutto è ancorato all'angolo in basso a destra: la finestra cresce verso l'alto e a sinistra. */
+#scena {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: max-content;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+/* Pill sopra la mascotte, allineata a destra come la card: la mascotte non si sposta. */
+#riga {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+/* Pulsante per ridurre la bolla, sull'angolo in alto a destra della mascotte. */
+#base { position: relative; }
+
+.riduci {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--linea);
+  background: var(--card-flat);
+  color: var(--ink-2);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  display: grid;
+  place-items: center;
+  cursor: default;
+  transition: transform 0.08s ease-out, background 0.12s ease-out;
+}
+
+.riduci[hidden] { display: none; }
+.riduci:hover { background: var(--linea); }
+.riduci:active { transform: scale(0.92); }
+.riduci svg { width: 18px; height: 18px; transition: transform 0.2s ease-out; }
+.riduci.su svg { transform: rotate(180deg); }
+
+/* ── Comparsa (Coucou: .view / .view.on) ─────────────────────────────────── */
+
+.view {
+  opacity: 0;
+  transform: scale(0.97);
+  transform-origin: bottom right;
+  pointer-events: none;
+  transition: opacity 0.16s ease-in;
+}
+
+.view.on {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+  transition: opacity 0.3s ease-out, transform 0.3s cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+
+/* Coucou: @keyframes pop di pill.css */
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* ── Card ─────────────────────────────────────────────────────────────────── */
+
+.card {
+  position: relative;
+  width: 320px;
+  border-radius: 20px;
+  background: var(--card);
+  border: 1px solid var(--linea);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.card.wash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(280px 280px at 50% 130%, var(--wash) 0%, rgba(0, 0, 0, 0) 70%);
+  pointer-events: none;
+}
+
+.stack {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 16px;
+}
+
+.who-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 400 12px var(--font);
+  color: var(--dim-2);
+}
+
+.who-row .n {
+  font: 600 12px var(--font);
+  color: var(--purple);
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--dim-3);
+}
+
+.code {
+  font: 400 12px var(--mono);
+  color: var(--ink);
+  background: var(--fondo-code);
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  padding: 5px 10px;
+  max-width: 100%;
+  box-sizing: border-box;
+  /* Coucou: una riga con i puntini. Qui il comando si legge tutto prima di consentirlo. */
+  display: flex;
+  gap: 7px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 7.5em;
+  overflow-y: auto;
+  user-select: text;
+}
+
+.code .prompt {
+  flex: 0 0 auto;
+  color: var(--green); /* prompt da terminale */
+  user-select: none;
+}
+
+.sub {
+  font: 400 12px var(--font);
+  color: var(--dim);
+}
+
+/* ── Pulsanti ─────────────────────────────────────────────────────────────── */
+
+.actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.btn {
+  font: 500 12.5px var(--font);
+  padding: 7px 13px;
+  border: 0;
+  border-radius: 999px;
+  cursor: default;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: transform 0.08s ease-out, background 0.12s ease-out;
+}
+
+.btn:active { transform: scale(0.94); }
+.btn.primary { background: var(--purple); color: var(--card); }
+.btn.secondary { background: var(--linea); color: var(--ink-2); }
+.btn.secondary:hover { background: #565a70; }
+.btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+/* ── Pill di stato ────────────────────────────────────────────────────────── */
+
+.pill {
+  max-width: 380px;
+  box-sizing: border-box;
+  padding: 12px 20px;
+  border-radius: 20px;
+  background: var(--card-flat); /* fondo scuro proprio: leggibile su qualunque desktop */
+  border: 1px solid var(--linea);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: transform 0.2s cubic-bezier(0.3, 1.2, 0.4, 1), border-color 0.18s, box-shadow 0.18s;
+}
+
+.pill.nuova { animation: pop 0.2s ease-out; }
+/* Con una sessione dietro, il clic porta in primo piano la sua finestra. */
+.pill.cliccabile { cursor: pointer; }
+.pill.cliccabile:hover { border-color: var(--purple); }
+
+/* Due righe: il progetto in alto, il messaggio sotto; ognuna si tronca da sola. */
+.pill .lbl {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font: 500 13px/1.4 var(--font);
+  color: var(--dim);
+}
+
+.pill .lbl > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pill .lbl .n { color: var(--purple); font-size: 16px; font-weight: 600; }
+/* Il messaggio in monospaziato, come una riga di terminale. */
+.pill .lbl .t { font: 400 14px/1.45 var(--mono); }
+
+.pill[hidden] { display: none; }
+
+/* Colore del puntino per stato (badge di Coucou: approval, finished, error). */
+[data-stato="lavoro"] .dot { background: var(--cyan); }
+[data-stato="attesa"] .dot { background: var(--amber); box-shadow: 0 0 4px rgba(255, 184, 108, 0.6); }
+[data-stato="finito"] .dot { background: var(--green); box-shadow: 0 0 4px rgba(80, 250, 123, 0.6); }
+[data-stato="errore"] .dot { background: var(--red); box-shadow: 0 0 4px rgba(255, 85, 85, 0.6); }

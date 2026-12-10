@@ -1,0 +1,223 @@
+// Interfaccia della mascotte. Python chiama aggiorna(stato) a ogni evento;
+// i clic su Consenti / Nega tornano a Python con ponte.decidi (QWebChannel).
+
+const $ = (id) => document.getElementById(id);
+
+// Da Coucou (views.ts): la card compare sotto un cursore che stava facendo altro,
+// quindi i clic nei primi istanti vengono ignorati.
+const GUARDIA_MS = 600;
+
+let richiestaId = null;
+let mostrataAlle = 0;
+let ultimaPill = "";
+let ultimaMisura = "";
+let chiusura = null;
+let ultimoSeq = 0;
+let ponte = null; // oggetto Python esposto da QWebChannel
+let sessionePill = ""; // sessione mostrata nella pill: il clic porta avanti la sua finestra
+// Bolla ridotta a icona: resta solo la mascotte (la card dei permessi compare comunque).
+let ridotta = localStorage.getItem("bollaRidotta") === "1";
+
+function aggiorna(s) {
+  if (s.seq <= ultimoSeq) return; // stato più vecchio di quello già mostrato
+  ultimoSeq = s.seq;
+  const r = s.riassunto;
+  $("mascotte").dataset.stato = r.stato;
+  $("pill").dataset.stato = r.stato;
+  sessionePill = r.sessione || "";
+  $("pill").classList.toggle("cliccabile", !!sessionePill);
+
+  // Pill: progetto e attività della sessione che conta di più. Senza sessioni (per esempio
+  // appena avviata) c'è una bolla di riposo, così la bolla e il pulsante per ridurla ci sono sempre.
+  const [progetto, msg] = r.progetto || r.testo
+    ? [r.progetto, r.testo + (r.altre ? `  +${r.altre}` : "")]
+    : ["Claudio", "nessuna sessione attiva"];
+  const testo = `${progetto}|${msg}`;
+  if (testo !== ultimaPill) {
+    ultimaPill = testo;
+    const pill = $("pill");
+    const riga = (classe, t) => {
+      const el = document.createElement("span");
+      el.className = classe;
+      el.textContent = t;
+      return el;
+    };
+    const righe = [];
+    if (progetto) righe.push(riga("n", progetto));
+    if (msg) righe.push(riga("t", msg));
+    $("pill-testo").replaceChildren(...righe);
+    pill.title = [progetto, msg].filter(Boolean).join("\n");
+    pill.classList.remove("nuova");
+    void pill.offsetWidth; // riavvia l'animazione di comparsa
+    pill.classList.add("nuova");
+  }
+
+  mostraPill();
+
+  // Card del permesso.
+  const q = s.richiesta;
+  const card = $("card");
+  if (q) {
+    if (q.id !== richiestaId) {
+      richiestaId = q.id;
+      mostrataAlle = performance.now();
+    }
+    clearTimeout(chiusura);
+    $("card-progetto").textContent = q.progetto || "Claude";
+    $("card-obiettivo").textContent = q.obiettivo;
+    $("card-obiettivo").title = q.obiettivo;
+    $("card-coda").textContent = s.in_coda ? `+${s.in_coda} in coda` : "";
+    if (card.hidden) {
+      card.hidden = false;
+      dimensiona();
+      requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add("on")));
+    } else {
+      card.classList.add("on"); // stava chiudendosi: torna visibile e cliccabile
+    }
+  } else if (!card.hidden) {
+    richiestaId = null;
+    card.classList.remove("on");
+    clearTimeout(chiusura);
+    chiusura = setTimeout(() => { card.hidden = true; dimensiona(); }, 170);
+  }
+  dimensiona();
+}
+
+// La pill si vede se c'è un testo e la bolla non è ridotta; il pulsante se c'è qualcosa da
+// ridurre o la bolla è già ridotta.
+function mostraPill() {
+  const vuota = !ultimaPill, b = $("riduci");
+  $("pill").hidden = vuota || ridotta;
+  b.hidden = vuota && !ridotta;
+  b.classList.toggle("su", ridotta);
+  b.title = ridotta ? "Mostra la bolla" : "Riduci la bolla";
+  dimensiona();
+}
+
+$("riduci").addEventListener("click", () => {
+  ridotta = !ridotta;
+  localStorage.setItem("bollaRidotta", ridotta ? "1" : "0");
+  mostraPill();
+  inviaRettangoli();
+});
+
+function decidi(scelta) {
+  if (richiestaId === null || performance.now() - mostrataAlle < GUARDIA_MS) return;
+  ponte.decidi(richiestaId, scelta);
+}
+
+// La finestra ha la misura del contenuto; le zone vuote sono comunque trasparenti ai clic.
+function dimensiona() {
+  const r = $("scena").getBoundingClientRect();
+  const misura = `${Math.ceil(r.width)}x${Math.ceil(r.height)}`;
+  if (misura === ultimaMisura || !ponte) return;
+  ultimaMisura = misura;
+  ponte.dimensione(Math.ceil(r.width), Math.ceil(r.height));
+}
+
+// Rettangoli che ricevono i clic: Python lascia passare il resto ai programmi sotto.
+let ultimiRett = "";
+function inviaRettangoli() {
+  if (!ponte) return;
+  const el = [$("mascotte")];
+  if (!$("pill").hidden) el.push($("pill"));
+  if (!$("riduci").hidden) el.push($("riduci"));
+  if (!$("card").hidden && $("card").classList.contains("on")) el.push($("card"));
+  const j = JSON.stringify(el.map((e) => {
+    const q = e.getBoundingClientRect();
+    return [q.left, q.top, q.right, q.bottom];
+  }));
+  if (j !== ultimiRett) { ultimiRett = j; ponte.rettangoli(j); }
+}
+setInterval(inviaRettangoli, 200);
+
+$("consenti").addEventListener("click", () => decidi("allow"));
+$("pill").addEventListener("click", () => { if (sessionePill) ponte?.attiva(sessionePill); });
+$("mascotte").addEventListener("mousedown", (e) => {
+  if (e.button === 0) ponte?.trascina();
+});
+
+// Ctrl + rotella sulla mascotte: cambia la scala dal vivo (Python la limita e la salva).
+let rotella = 0;
+$("mascotte").addEventListener("wheel", (e) => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  rotella -= e.deltaY; // una tacca vale circa 100 (96 con scala di sistema 125%); i touchpad si sommano
+  const passi = Math.trunc(rotella / 90);
+  if (!passi) return;
+  rotella -= passi * 90;
+  ponte?.ruota(passi); // Python limita, salva e rimanda la scala con applicaScala()
+}, { passive: false });
+$("nega").addEventListener("click", () => decidi("deny"));
+
+// Aspetto "a sprite" (pacchetto pet di Codex, vedi pet.py): una riga della griglia per
+// stato, i fotogrammi scorrono da sinistra. Le righe che non ripetono si fermano sull'ultimo.
+const SPRITE_ALTEZZA_BASE = 64; // px a schermo con scala 1
+const SVG_LATO_BASE = 56;
+const SPRITE_FPS = 8;
+let scalaUtente = 1;
+let sprite = null; // descrizione del pacchetto pet (incluso Claudio predefinito), o null = skin SVG
+let spriteW = 0, spriteH = 0;
+// Il fotogramma si disegna su una tela: scalare tutta la griglia come sfondo CSS a ogni
+// cambio costava circa il 15% di un core, con la tela meno di un decimo.
+const tela = document.createElement("canvas");
+const immagine = new Image();
+let ultimoFotogramma = "";
+
+function applicaScala() {
+  const el = $("mascotte");
+  if (sprite) {
+    const [cw, ch] = sprite.cella;
+    spriteH = Math.round(SPRITE_ALTEZZA_BASE * scalaUtente);
+    spriteW = Math.round(cw * spriteH / ch);
+    Object.assign(el.style, { width: `${spriteW}px`, height: `${spriteH}px` });
+    tela.width = Math.round(spriteW * devicePixelRatio);
+    tela.height = Math.round(spriteH * devicePixelRatio);
+    tela.style.width = `${spriteW}px`;
+    tela.style.height = `${spriteH}px`;
+    ultimoFotogramma = "";
+  } else {
+    const lato = `${Math.round(SVG_LATO_BASE * scalaUtente)}px`;
+    Object.assign(el.style, { width: lato, height: lato });
+  }
+  dimensiona();
+  inviaRettangoli();
+}
+
+function avviaSprite() {
+  const el = $("mascotte");
+  el.classList.add("sprite");
+  el.title = `${sprite.nome} · trascinami · Ctrl + rotella per la dimensione`;
+  tela.style.display = "block";
+  el.append(tela);
+  immagine.src = sprite.url;
+  const ctx = tela.getContext("2d");
+  const fermo = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let stato = null, f = 0;
+  setInterval(() => {
+    const s = el.dataset.stato;
+    const anim = sprite.stati[s] || sprite.stati.pronto;
+    if (s !== stato) { stato = s; f = 0; }
+    else if (!fermo) f = anim.ripete ? (f + 1) % anim.fotogrammi : Math.min(f + 1, anim.fotogrammi - 1);
+    const chiave = `${f},${anim.riga}`;
+    if (chiave === ultimoFotogramma || !immagine.complete) return; // niente da ridisegnare
+    ultimoFotogramma = chiave;
+    const [cw, ch] = sprite.cella;
+    ctx.clearRect(0, 0, tela.width, tela.height);
+    ctx.drawImage(immagine, f * cw, anim.riga * ch, cw, ch, 0, 0, tela.width, tela.height);
+  }, 1000 / SPRITE_FPS);
+}
+
+new QWebChannel(qt.webChannelTransport, (canale) => {
+  ponte = canale.objects.ponte;
+  ponte.aspetto((json) => {
+    const a = JSON.parse(json);
+    scalaUtente = a.scala;
+    sprite = a.sprite;
+    if (sprite) avviaSprite();
+    else if (a.svg) $("mascotte").innerHTML = a.svg;
+    if (!sprite) $("mascotte").title = "Trascinami · Ctrl + rotella per la dimensione";
+    applicaScala();
+    ponte.stato((j) => aggiorna(JSON.parse(j)));
+  });
+});

@@ -1,0 +1,23 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "bounce-easing",
+        "value": "cubic-bezier(0.3, 1.2, 0.4, 1)",
+        "createdAt": "2026-12-10T13:51:42.707Z",
+        "reason": "user asked to reuse Coucou's card/bubble style: this easing is copied from Coucou's CSS (.view transition)"
+      },
+      {
+        "rule": "monotonous-spacing",
+        "value": "*",
+        "files": [
+          "ui/index.html"
+        ],
+        "createdAt": "2026-12-10T14:21:11.714Z",
+        "reason": "user asked to reuse Coucou's style: spacing in ui/stile.css is copied from Coucou and already varies (5-16px) for a tiny floating island"
+      }
+    ]
+  }
+}

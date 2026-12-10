@@ -1,0 +1,68 @@
+/* Aspetto della skin SVG in ui/skin (dimensione, colori e movimenti per stato,
+   si cambia insieme a mascotte.svg: il contratto è scritto in cima a quel file). */
+
+#mascotte {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 auto;
+  cursor: grab;
+}
+
+#mascotte svg { display: block; pointer-events: none; }
+
+#mascotte .pelle { fill: #6366f1; transition: fill 0.3s ease-out; }
+#mascotte[data-stato="lavoro"] .pelle { fill: #22d3ee; }
+#mascotte[data-stato="attesa"] .pelle { fill: #f5a524; }
+#mascotte[data-stato="finito"] .pelle { fill: #22c55e; }
+#mascotte[data-stato="errore"] .pelle { fill: #f4505e; }
+
+/* Una sola espressione visibile alla volta. */
+#mascotte .espr { display: none; }
+#mascotte[data-stato="pronto"] .espr-pronto,
+#mascotte[data-stato="lavoro"] .espr-lavoro,
+#mascotte[data-stato="attesa"] .espr-attesa,
+#mascotte[data-stato="finito"] .espr-finito,
+#mascotte[data-stato="errore"] .espr-errore { display: inline; }
+
+#mascotte .corpo, #mascotte .occhi-sbattono, #mascotte .occhi-guardano {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* pronto: sbatte le palpebre ogni tanto */
+#mascotte .occhi-sbattono { animation: sbatti 4s infinite; }
+@keyframes sbatti {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+
+/* lavoro: saltella e guarda a destra e a sinistra */
+#mascotte[data-stato="lavoro"] .corpo { animation: saltella 0.9s ease-in-out infinite; }
+#mascotte .occhi-guardano { animation: guarda 2.4s ease-in-out infinite; }
+@keyframes saltella {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes guarda {
+  0%, 100% { transform: translateX(-5px); }
+  50% { transform: translateX(3px); }
+}
+
+/* attesa: pulsa per farsi notare */
+#mascotte[data-stato="attesa"] .corpo { animation: pulsa 1.2s ease-in-out infinite; }
+@keyframes pulsa {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+/* errore: un piccolo tremito quando ci entra */
+#mascotte[data-stato="errore"] .corpo { animation: trema 0.4s ease-in-out 2; }
+@keyframes trema {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #mascotte * { animation: none !important; }
+}

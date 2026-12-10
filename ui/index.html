@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <title>Claudio</title>
+  <link rel="stylesheet" href="stile.css">
+  <link rel="stylesheet" href="skin/skin.css">
+</head>
+<body>
+  <div id="scena">
+    <!-- Card della richiesta di permesso: struttura di Coucou (views.ts, buildApproval). -->
+    <div id="card" class="card wash view" style="--wash: var(--wash-amber)" hidden>
+      <div class="stack">
+        <div class="who-row" data-stato="attesa">
+          <span class="dot"></span><span class="n" id="card-progetto"></span><span>chiede il permesso</span>
+        </div>
+        <div class="code"><span class="prompt">&gt;</span><span id="card-obiettivo"></span></div>
+        <div class="actions">
+          <span class="sub" id="card-coda"></span>
+          <button class="btn secondary" id="nega">Nega</button>
+          <button class="btn primary" id="consenti">Consenti</button>
+        </div>
+      </div>
+    </div>
+    <div id="riga">
+      <div class="pill" id="pill" hidden><span class="dot"></span><span class="lbl" id="pill-testo"></span></div>
+      <div id="base">
+        <div id="mascotte" data-stato="pronto" title="Trascinami"></div>
+        <button class="riduci" id="riduci" title="Riduci la bolla" hidden>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
