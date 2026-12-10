@@ -273,7 +273,7 @@ def test_hook_nuovo_con_la_mascotte_vecchia_va_al_terminale(tmp_path):
     # la connessione. L'hook nuovo deve uscire subito, senza decisione.
     import canale
     from multiprocessing.connection import Listener
-    pipe = rf"\\.\pipe\mascotte-claude-vecchia-{os.getpid()}"
+    pipe = rf"\\.\pipe\sharclaude-vecchia-{os.getpid()}"
     ascolta = Listener(pipe, family="AF_PIPE", authkey=canale.chiave_o_nuova())
 
     def vecchio_server():

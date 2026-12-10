@@ -27,7 +27,7 @@ import pet
 from server import Server
 
 QUI = Path(__file__).resolve().parent
-PET_PREDEFINITO = QUI / "ui" / "skin" / "claudio.codex-pet.zip"
+PET_PREDEFINITO = QUI / "ui" / "skin" / "sharclaude.codex-pet.zip"
 LATO = 72  # misura iniziale; poi la finestra prende la misura del contenuto (app.js)
 POLLING_MS = 80  # ogni quanto si controlla se il cursore è sopra qualcosa di cliccabile
 
@@ -120,8 +120,8 @@ class Ponte(QObject):
 
     @Slot(result=str)
     def aspetto(self) -> str:
-        # pet: "" = Claudio (pacchetto predefinito in ui/skin), "svg" = skin SVG,
-        # altrimenti un pacchetto pet; se il pacchetto non si carica torna a Claudio.
+        # pet: "" = SharClaude (pacchetto predefinito in ui/skin), "svg" = skin SVG,
+        # altrimenti un pacchetto pet; se il pacchetto non si carica torna a SharClaude.
         sprite = None
         svg = ""
         if self.pet == "svg":
@@ -258,7 +258,7 @@ def main() -> None:
     app.setQuitOnLastWindowClosed(False)  # la finestra Tool non ha voce nella barra: si esce dalla tray
 
     win = QWidget()
-    win.setWindowTitle("Claudio")
+    win.setWindowTitle("SharClaude")
     win.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus)
     win.setAttribute(Qt.WA_TranslucentBackground)
     win.setAttribute(Qt.WA_ShowWithoutActivating)
@@ -286,14 +286,14 @@ def main() -> None:
     QTimer.singleShot(300, ponte._in_primo_piano)
 
     tray = QSystemTrayIcon(icona(), app)
-    tray.setToolTip("Claudio")
+    tray.setToolTip("SharClaude")
     menu = QMenu()
     menu.aboutToHide.connect(lambda: QTimer.singleShot(50, ponte._in_primo_piano))
     scelta = menu.addMenu("Mascotte")
 
     def riempi_scelta() -> None:  # rifatto a ogni apertura: vede i pacchetti aggiunti dopo
         scelta.clear()
-        for nome, percorso in [("Claudio (predefinita)", ""), ("SVG", "svg")] + aspetto.pacchetti():
+        for nome, percorso in [("SharClaude (predefinita)", ""), ("SVG", "svg")] + aspetto.pacchetti():
             a = scelta.addAction(nome, lambda p=percorso: ponte.scegli_pet(p))
             a.setCheckable(True)
             a.setChecked(percorso == ponte.pet)

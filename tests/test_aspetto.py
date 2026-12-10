@@ -26,7 +26,7 @@ def test_preferenze_salvate_e_riletture(tmp_path, monkeypatch):
     assert aspetto.preferenze([])["scala"] == 2.2
     aspetto.preferenze(["--pet", "svg"])
     assert json.loads((tmp_path / "aspetto.json").read_text()) == {"scala": 2.2, "pet": "svg"}
-    assert aspetto.preferenze(["--pet", "Claudio"])["pet"] == ""  # "" = Claudio, la predefinita
+    assert aspetto.preferenze(["--pet", "SharClaude"])["pet"] == ""  # "" = SharClaude, la predefinita
     assert aspetto.preferenze(["--scala", "x"])["scala"] == 2.2  # valore non valido ignorato
 
 

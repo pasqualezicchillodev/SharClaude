@@ -50,7 +50,7 @@ def salva_scala(scala: float) -> None:
 
 
 def salva_pet(percorso: str) -> None:
-    """Salva l'aspetto scelto ("" = Claudio, "svg" = skin SVG, altrimenti il percorso di un
+    """Salva l'aspetto scelto ("" = SharClaude, "svg" = skin SVG, altrimenti il percorso di un
     pacchetto pet) senza toccare le altre chiavi."""
     try:
         _scrivi({**_leggi(), "pet": percorso})
@@ -76,14 +76,14 @@ def pacchetti(cartella: Path | None = None) -> list[tuple[str, str]]:
 def preferenze(argv: list[str] | None = None) -> dict:
     """Aspetto scelto da riga di comando, ricordato in aspetto.json per gli avvii successivi.
     `--pet <zip o cartella>`: pacchetto pet di Codex; `--pet svg`: skin SVG di ui/skin;
-    `--pet claudio`: Claudio, la mascotte predefinita (ui/skin/claudio.codex-pet.zip).
+    `--pet sharclaude`: SharClaude, la mascotte predefinita (ui/skin/sharclaude.codex-pet.zip).
     `--scala <numero>`: dimensione della mascotte (1 = misura originale, predefinita 2.25)."""
     argv = sys.argv[1:] if argv is None else argv
     pref, cambiate = _leggi(), False
     if "--pet" in argv[:-1]:
         scelta = argv[argv.index("--pet") + 1]
         nome = scelta.lower()
-        pref["pet"] = "" if nome == "claudio" else "svg" if nome == "svg" else str(Path(scelta).resolve())
+        pref["pet"] = "" if nome == "sharclaude" else "svg" if nome == "svg" else str(Path(scelta).resolve())
         cambiate = True
     if "--scala" in argv[:-1]:
         try:

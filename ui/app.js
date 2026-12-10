@@ -39,7 +39,7 @@ function aggiorna(s) {
   // appena avviata) c'è una bolla di riposo, così la bolla e il pulsante per ridurla ci sono sempre.
   const [progetto, msg] = r.progetto || r.testo
     ? [r.progetto, r.testo + (r.altre ? `  +${r.altre}` : "")]
-    : ["Claudio", "nessuna sessione attiva"];
+    : ["SharClaude", "nessuna sessione attiva"];
   const testo = `${progetto}|${msg}`;
   if (testo !== ultimaPill) {
     ultimaPill = testo;
@@ -245,7 +245,7 @@ const SPRITE_ALTEZZA_BASE = 64; // px a schermo con scala 1
 const SVG_LATO_BASE = 56;
 const SPRITE_FPS = 8;
 let scalaUtente = 1;
-let sprite = null; // descrizione del pacchetto pet (incluso Claudio predefinito), o null = skin SVG
+let sprite = null; // descrizione del pacchetto pet (incluso SharClaude predefinito), o null = skin SVG
 let spriteW = 0, spriteH = 0;
 // Il fotogramma si disegna su una tela: scalare tutta la griglia come sfondo CSS a ogni
 // cambio costava circa il 15% di un core, con la tela meno di un decimo.

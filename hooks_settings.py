@@ -30,7 +30,7 @@ def comando(evento: str) -> str:
 
 
 def e_nostro(cmd: str) -> bool:
-    return "mascotte-claude" in cmd and "hook.py" in cmd
+    return ("sharclaude" in cmd.lower() or "mascotte-claude" in cmd) and "hook.py" in cmd
 
 
 def installa(settings: dict, comando_per=comando) -> None:
@@ -43,6 +43,7 @@ def installa(settings: dict, comando_per=comando) -> None:
             for h in gruppo.get("hooks", []):
                 if e_nostro(h.get("command", "")):
                     presente = True
+                    h["command"] = comando_per(evento)  # aggiorna il percorso se la cartella è cambiata
                     if evento == "PermissionRequest":
                         h["timeout"] = max(h.get("timeout", 0), 120)  # hook waits up to 110 s for a click
         if not presente:

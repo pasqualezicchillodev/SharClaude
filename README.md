@@ -1,4 +1,4 @@
-# Claudio — Desktop Mascot for Claude Code (provisional name)
+# SharClaude — Desktop Mascot for Claude Code
 
 A small always-on-top desktop mascot for Windows 11 that tracks your Claude Code sessions (terminal and VS Code) and lets you approve or deny permission prompts and answer Claude's multiple-choice questions with a single click, inspired by [Coucou](https://github.com/Louis-CFM/coucou). Nothing more, nothing less.
 
@@ -7,10 +7,10 @@ A small always-on-top desktop mascot for Windows 11 that tracks your Claude Code
 - **Questions (`AskUserQuestion`)**: the same card shows Claude's questions one at a time, with each option as a button (hover for its description). A click answers a single-choice question; for a multiple-choice question pick the options, then *Fatto* (Done). *Rispondi nel terminale* (Answer in the terminal) hands the question back to the terminal, for example to type your own answer. The same ~110-second limit applies.
 - **Terminal only**: plan approvals (`ExitPlanMode`), questions the card cannot show as buttons (fewer than two options, repeated question text or option labels), and requests with any field longer than 2000 characters stay in the terminal (the pill says «rispondi nel terminale»).
 - **Transparent window**: always on top with no taskbar entry; only the mascot, status pill, and permission card are drawn, each with its own dark Dracula background. Clicks on empty space pass straight through to windows underneath. Drag the mascot to reposition it—your position is remembered across restarts.
-- **Discreet status bubble**: by default the status pill stays hidden and opens while the mouse is over the mascot or the bubble. The circular button on the corner of the mascot switches between discreet and always open. Permission requests and questions always appear immediately, in the same bubble. When no sessions are active (e.g. on startup), the pill displays «Claudio» and «nessuna sessione attiva».
+- **Discreet status bubble**: by default the status pill stays hidden and opens while the mouse is over the mascot or the bubble. The circular button on the corner of the mascot switches between discreet and always open. Permission requests and questions always appear immediately, in the same bubble. When no sessions are active (e.g. on startup), the pill displays «SharClaude» and «nessuna sessione attiva».
 - **Click the pill to focus**: clicking the status pill brings the active session's window (Windows Terminal, classic console, or VS Code) to the foreground, restoring it if minimized.
 - **Live scaling**: hold *Ctrl + mouse wheel* over the mascot to resize in 10% steps (`0.5` to `8`, default `2.25`); your scale is saved automatically without changing card/pill text size.
-- **System tray menu**: *Mascotte* (switch live between Claudio, the built-in SVG skin, or pet packs in `Documents\mascotte-skins`), *Dimensione predefinita* (reset scale), and *Esci* (quit).
+- **System tray menu**: *Mascotte* (switch live between SharClaude, the built-in SVG skin, or pet packs in `Documents\mascotte-skins`), *Dimensione predefinita* (reset scale), and *Esci* (quit).
 
 ## Requirements & Running
 
@@ -26,11 +26,11 @@ Launch without a console window (double-click `mascotte.pyw`, or run):
 pythonw mascotte.pyw
 ```
 
-If an instance is already running, a second launch exits cleanly. Under `pythonw`, logs are written to `%LOCALAPPDATA%\mascotte-claude\mascotte.log`. See [COMMANDS.md](COMMANDS.md) for all PowerShell and Git Bash commands.
+If an instance is already running, a second launch exits cleanly. Under `pythonw`, logs are written to `%LOCALAPPDATA%\SharClaude\mascotte.log`. See [COMMANDS.md](COMMANDS.md) for all PowerShell and Git Bash commands.
 
 ### Standalone Executable
 
-`build.ps1` packages the mascot with PyInstaller (`pip install pyinstaller`) into `dist\Claudio\Claudio.exe` alongside `LICENSE` and `LICENSE-COUCOU.txt`, so the UI runs without needing a system Python installation for the GUI. Claude Code hooks still invoke Python and `hook.py` via `install-hooks.ps1`. `build/` and `dist/` are excluded from git.
+`build.ps1` packages the mascot with PyInstaller (`pip install pyinstaller`) into `dist\SharClaude\SharClaude.exe` alongside `LICENSE` and `LICENSE-COUCOU.txt`, so the UI runs without needing a system Python installation for the GUI. Claude Code hooks still invoke Python and `hook.py` via `install-hooks.ps1`. `build/` and `dist/` are excluded from git.
 
 ```powershell
 .\build.ps1
@@ -54,21 +54,21 @@ Notes:
 
 ## Customizing Appearance
 
-The default mascot is **Claudio**, a purple shark bundled as a Codex-compatible v1 sprite pack (`ui/skin/claudio.codex-pet.zip`): a 9-row `192×208` sprite grid rendered on `<canvas>` at 8 FPS per state (respects Windows *Reduce motion*). An alternative vector skin lives in `ui/skin/mascotte.svg` (animated via `ui/skin/skin.css` with expression groups `.espr-pronto`, `.espr-lavoro`, `.espr-attesa`, `.espr-finito`, `.espr-errore`).
+The default mascot is **SharClaude**, a purple shark bundled as a Codex-compatible v1 sprite pack (`ui/skin/sharclaude.codex-pet.zip`): a 9-row `192×208` sprite grid rendered on `<canvas>` at 8 FPS per state (respects Windows *Reduce motion*). An alternative vector skin lives in `ui/skin/mascotte.svg` (animated via `ui/skin/skin.css` with expression groups `.espr-pronto`, `.espr-lavoro`, `.espr-attesa`, `.espr-finito`, `.espr-errore`).
 
 ### Codex Pet Packs (Sprite Sheets)
 
 The mascot is compatible with Codex pets: any Codex pet pack (`.codex-pet.zip` archive or extracted folder containing `pet.json`) works as is, in both sprite sheet formats, v1 (8 columns × 9 rows of `192×208` cells) and v2 (11 rows, `spriteVersionNumber: 2` in `pet.json`). Many pets depict third-party characters: keep them for personal use only (for example in `Documents\mascotte-skins`) and never commit them to the repository.
 
 - **Tray menu**: lists `.codex-pet.zip` files and extracted folders (with `pet.json`) found in `Documents\mascotte-skins`.
-- **CLI**: `pythonw mascotte.pyw --pet <zip-or-folder>`, `--pet svg`, or `--pet claudio`.
+- **CLI**: `pythonw mascotte.pyw --pet <zip-or-folder>`, `--pet svg`, or `--pet sharclaude`.
 
-Your choice persists in `%LOCALAPPDATA%\mascotte-claude\aspetto.json`. State-to-row mapping in `pet.py`: ready → row 0 (idle), working → row 7, waiting → row 3 (wave), done → row 4 (jump, once), error → row 5 (once). Rows 9–10 in v2 (gaze directions) are unused.
+Your choice persists in `%LOCALAPPDATA%\SharClaude\aspetto.json`. State-to-row mapping in `pet.py`: ready → row 0 (idle), working → row 7, waiting → row 3 (wave), done → row 4 (jump, once), error → row 5 (once). Rows 9–10 in v2 (gaze directions) are unused.
 
 ## How It Works
 
 - `hook.py` is invoked by Claude Code on each hook event, reads JSON from stdin, and forwards it over a Windows named pipe (`canale.py`). Only `PermissionRequest` waits for a user click; for `AskUserQuestion` the hook answers `allow` with `updatedInput` holding the original `questions` plus an `answers` map (question text → option label, multiple choices joined with `, `), the format documented in the [hooks reference](https://code.claude.com/docs/en/hooks), and only after checking that the answers match the questions asked; all other events wait up to 0.5 s for the app to close the connection (just a few milliseconds in practice). If the mascot app is not running, `hook.py` exits immediately with code `0` and no output so Claude Code continues uninterrupted.
-- The named pipe is secured with a random 32-byte key stored in `%LOCALAPPDATA%\mascotte-claude\chiave` (`multiprocessing.connection` mutual auth).
+- The named pipe is secured with a random 32-byte key stored in `%LOCALAPPDATA%\SharClaude\chiave` (`multiprocessing.connection` mutual auth).
 - `server.py` manages session state (`stato.py`) and the permission request queue. `mascotte.pyw` hosts the transparent PySide6 / Qt WebEngine window and exposes Python slots to `ui/app.js` via `QWebChannel` (`ponte`); `aspetto.py` handles preferences, scale clamping, and hit-testing.
 - **Session window lookup (`finestre.py`)**: on a session's first event, the server reads the hook client PID from the pipe and walks its ancestor processes up to `explorer.exe` to find the first visible top-level window (VS Code, directly launched Windows Terminal, or classic console). If no ancestor owns a visible window—for example when Windows Terminal is launched as the default terminal from a shortcut—it falls back to attaching briefly to an ancestor's console (`AttachConsole` / `GetConsoleWindow` / `GetAncestor(GA_ROOTOWNER)`) to locate the hosting terminal window.
 - **Fixed-size window**: the window already reserves room for the largest bubble, so opening, closing or switching the bubble never resizes it (a resize used to draw the mascot in the wrong place for one frame). It is resized only when the mascot scale changes or an unusually tall request arrives; the empty area is click-through.
@@ -92,10 +92,15 @@ Tests exercise permission responses, question answers, timeouts, missing app fal
 - Each hook event incurs ~0.1 s of Python startup overhead.
 - When multiple Windows Terminal or VS Code windows belong to the same process, clicking the pill raises the top-most window rather than a specific tab or secondary window.
 
+## Known Limitations
+
+- **Interrupted replies**: if you stop Claude mid-reply (Esc), Claude Code sends no `Stop` event, so the mascot can stay on *working* until the next prompt or until the session ends.
+- **Updating from `mascotte-claude`**: the app data folder moved from `%LOCALAPPDATA%\mascotte-claude` to `%LOCALAPPDATA%\SharClaude`; it is moved automatically on the first start with the mascot closed. Run `install-hooks.ps1` again after moving the repository folder: it updates the existing hooks' path.
+
 ## License & Attributions
 
 This project is licensed under the **MIT License** — see [LICENSE](LICENSE).
 
 Hook relay logic (`hook.py`), target field extraction (`stato.py`), and the base bubble/card/button CSS (`ui/stile.css`) are adapted from [Coucou](https://github.com/Louis-CFM/coucou) (MIT License, Copyright © 2026 Louis Raillé — see [LICENSE-COUCOU.txt](LICENSE-COUCOU.txt), also copied next to the built executable). Coucou's name, character, icons, and sounds are not used.
 
-The SVG skin (`ui/skin/mascotte.svg`) is an original placeholder. The default Claudio sprite pack artwork (`ui/skin/claudio.codex-pet.zip`) was generated from a Gemini image; whether it stays in the public repository and release is still to be decided.
+The SVG skin (`ui/skin/mascotte.svg`) is an original placeholder. The default SharClaude sprite pack artwork (`ui/skin/sharclaude.codex-pet.zip`) was generated from a Gemini image and is distributed with the project.

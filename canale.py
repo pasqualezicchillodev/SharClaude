@@ -1,6 +1,6 @@
 """Canale locale fra l'hook e l'app: una named pipe di Windows con chiave condivisa.
 
-La chiave (32 byte casuali) sta in %LOCALAPPDATA%\\mascotte-claude\\chiave e la crea
+La chiave (32 byte casuali) sta in %LOCALAPPDATA%\\SharClaude\\chiave e la crea
 l'app al primo avvio. multiprocessing.connection la usa per un'autenticazione
 reciproca: l'hook non parla con un'altra app che si spaccia per la mascotte, e
 l'app non accetta messaggi da chi non ha la chiave.
@@ -12,11 +12,16 @@ import secrets
 import time
 from pathlib import Path
 
-CARTELLA = Path(
-    os.environ.get("MASCOTTE_DIR")
-    or Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "mascotte-claude"
-)
-PIPE = os.environ.get("MASCOTTE_PIPE") or r"\\.\pipe\mascotte-claude-" + os.environ.get("USERNAME", "utente")
+_DATI = Path(os.environ.get("LOCALAPPDATA") or Path.home())
+CARTELLA = Path(os.environ.get("MASCOTTE_DIR") or _DATI / "SharClaude")
+if not os.environ.get("MASCOTTE_DIR") and not CARTELLA.exists() and (_DATI / "mascotte-claude").exists():
+    # La cartella dati prima si chiamava mascotte-claude: la si sposta una volta sola.
+    # shortcut: se il rename fallisce (file aperto) si riparte da una cartella vuota; basta riavviare.
+    try:
+        (_DATI / "mascotte-claude").rename(CARTELLA)
+    except OSError:
+        pass
+PIPE = os.environ.get("MASCOTTE_PIPE") or r"\\.\pipe\sharclaude-" + os.environ.get("USERNAME", "utente")
 FILE_CHIAVE = CARTELLA / "chiave"
 
 

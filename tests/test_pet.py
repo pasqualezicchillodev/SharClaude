@@ -57,11 +57,11 @@ def test_griglia_senza_le_righe_degli_stati(tmp_path):
         pet.carica(_zip(tmp_path, [6, 8, 8, 4, 5]))
 
 
-def test_pacchetto_predefinito_claudio_valido():
-    pacchetto = Path(__file__).resolve().parent.parent / "ui" / "skin" / "claudio.codex-pet.zip"
+def test_pacchetto_predefinito_sharclaude_valido():
+    pacchetto = Path(__file__).resolve().parent.parent / "ui" / "skin" / "sharclaude.codex-pet.zip"
     d = pet.carica(pacchetto)
     assert d["tipo"] == "sprite"
-    assert d["nome"] == "Claudio"
+    assert d["nome"] == "SharClaude"
     assert d["colonne"] == 8 and d["righe"] == 9
     assert d["cella"] == [192, 208]
     for stato in pet.RIGHE_STATO:

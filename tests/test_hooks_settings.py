@@ -72,3 +72,11 @@ def test_script_completo_su_file_di_prova(tmp_path):
         subprocess.run([sys.executable, script, azione, "--settings", str(f)], check=True, capture_output=True, env=os.environ)
     assert json.loads(f.read_text(encoding="utf-8")) == originale
     assert len(list(tmp_path.glob("settings.json.bak-mascotte-*"))) >= 2
+
+
+def test_reinstallare_dopo_la_rinomina_aggiorna_il_percorso_senza_duplicare():
+    s = {"hooks": {}}
+    installa(s, comando_per=nostro)  # hook installati dalla cartella vecchia, mascotte-claude
+    nuovo = lambda e: f'"C:/py/pythonw.exe" "C:/progetti/SharClaude/hook.py" {e}'
+    installa(s, comando_per=nuovo)
+    assert sorted(comandi(s)) == sorted(nuovo(e) for e in EVENTI)

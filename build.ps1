@@ -1,4 +1,4 @@
-# Build the standalone executable with PyInstaller: dist\Claudio\Claudio.exe (one-folder, windowed).
+# Build the standalone executable with PyInstaller: dist\SharClaude\SharClaude.exe (one-folder, windowed).
 # build\ and dist\ are gitignored. Usage: .\build.ps1   (requires PyInstaller: pip install pyinstaller)
 # The executable replaces "pythonw mascotte.pyw"; Claude Code hooks still invoke Python and hook.py.
 $ErrorActionPreference = 'Stop'
@@ -26,16 +26,16 @@ $excludeArgs = foreach ($m in $excludes) { '--exclude-module'; $m }
 # turns any native stderr output into a terminating error under 'Stop', so relax it for this call and
 # trust the exit code instead.
 $ErrorActionPreference = 'Continue'
-& python -m PyInstaller --noconfirm --clean --windowed --name Claudio `
+& python -m PyInstaller --noconfirm --clean --windowed --name SharClaude `
     --distpath "$PSScriptRoot\dist" --workpath "$PSScriptRoot\build" --specpath "$PSScriptRoot\build" `
     @excludeArgs `
     --add-data "$PSScriptRoot\ui;ui" "$PSScriptRoot\mascotte.pyw" 2>&1 | ForEach-Object { "$_" }
 $pyiExit = $LASTEXITCODE
 $ErrorActionPreference = 'Stop'
 if ($pyiExit -ne 0) { Write-Error "PyInstaller failed with exit code $pyiExit"; exit $pyiExit }
-if (-not (Test-Path "$PSScriptRoot\dist\Claudio\Claudio.exe")) { Write-Error 'Claudio.exe was not produced'; exit 1 }
+if (-not (Test-Path "$PSScriptRoot\dist\SharClaude\SharClaude.exe")) { Write-Error 'SharClaude.exe was not produced'; exit 1 }
 
-$distDir = Join-Path $PSScriptRoot 'dist\Claudio'
+$distDir = Join-Path $PSScriptRoot 'dist\SharClaude'
 $qtDir = Join-Path $distDir '_internal\PySide6'
 
 # Prune debug resources, DevTools pak, non-English locales, unused QML, and unused Qt6 DLLs.
@@ -74,4 +74,4 @@ Copy-Item "$PSScriptRoot\LICENSE" $distDir
 Copy-Item "$PSScriptRoot\LICENSE-COUCOU.txt" $distDir
 
 $sizeMb = [math]::Round(((Get-ChildItem $distDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
-Write-Host "Built: $distDir\Claudio.exe ($sizeMb MB)"
+Write-Host "Built: $distDir\SharClaude.exe ($sizeMb MB)"

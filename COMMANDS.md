@@ -25,9 +25,9 @@ pythonw mascotte.pyw
 
 ## Change Appearance and Size
 
-Your selection is saved for future launches (`%LOCALAPPDATA%\mascotte-claude\aspetto.json`).
+Your selection is saved for future launches (`%LOCALAPPDATA%\SharClaude\aspetto.json`).
 
-The quickest way is the *Mascotte* submenu in the system tray icon, which lists Claudio (default), the SVG skin, and any `.codex-pet.zip` archives or extracted pet folders (containing `pet.json`) in `Documents\mascotte-skins`. From the command line, pass a Codex pet archive or extracted folder:
+The quickest way is the *Mascotte* submenu in the system tray icon, which lists SharClaude (default), the SVG skin, and any `.codex-pet.zip` archives or extracted pet folders (containing `pet.json`) in `Documents\mascotte-skins`. From the command line, pass a Codex pet archive or extracted folder:
 
 ```powershell
 pythonw mascotte.pyw --pet "$env:USERPROFILE\Documents\mascotte-skins\name.codex-pet.zip"
@@ -36,15 +36,15 @@ pythonw mascotte.pyw --pet "$env:USERPROFILE\Documents\mascotte-skins\name.codex
 pythonw mascotte.pyw --pet "$USERPROFILE/Documents/mascotte-skins/name.codex-pet.zip"
 ```
 
-Switch to the SVG skin in `ui/skin/`, or back to Claudio:
+Switch to the SVG skin in `ui/skin/`, or back to SharClaude:
 
 ```powershell
 pythonw mascotte.pyw --pet svg
-pythonw mascotte.pyw --pet claudio
+pythonw mascotte.pyw --pet sharclaude
 ```
 ```bash
 pythonw mascotte.pyw --pet svg
-pythonw mascotte.pyw --pet claudio
+pythonw mascotte.pyw --pet sharclaude
 ```
 
 Mascot scale (`1` = original size, default `2.25`, range `0.5` to `8`; card and pill text size does not change). While running, hold *Ctrl + mouse wheel* over the mascot (10% steps, saved automatically), or select *Dimensione predefinita* (Default size) in the tray menu:
@@ -80,7 +80,7 @@ powershell -File ./uninstall-hooks.ps1
 
 ## Standalone Executable
 
-Builds `dist\Claudio\Claudio.exe` with PyInstaller (`pip install pyinstaller` once).
+Builds `dist\SharClaude\SharClaude.exe` with PyInstaller (`pip install pyinstaller` once).
 The executable replaces `pythonw mascotte.pyw`; Claude Code hooks still use Python and `hook.py` via `install-hooks.ps1`.
 
 ```powershell
