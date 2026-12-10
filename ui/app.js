@@ -185,12 +185,18 @@ function rispondi(d, valore) {
 }
 
 // La finestra ha la misura del contenuto; le zone vuote sono comunque trasparenti ai clic.
+// La finestra ha già lo spazio per la bolla più grande, così aprire o chiudere la bolla non
+// la ridimensiona: ogni ridimensionamento faceva comparire la mascotte spostata per un
+// fotogramma. Cambia misura solo con la scala della mascotte o con una bolla fuori misura.
+const RISERVA_BOLLA = { w: 440, h: 380 }; // card larga 420 px più i margini; altezza tipica massima
 function dimensiona() {
-  const r = $("scena").getBoundingClientRect();
-  const misura = `${Math.ceil(r.width)}x${Math.ceil(r.height)}`;
+  const r = $("scena").getBoundingClientRect(), m = $("base").getBoundingClientRect();
+  const w = Math.ceil(Math.max(r.width, m.width + 16, RISERVA_BOLLA.w));
+  const h = Math.ceil(Math.max(r.height, m.height + 24 + RISERVA_BOLLA.h));
+  const misura = `${w}x${h}`;
   if (misura === ultimaMisura || !ponte) return;
   ultimaMisura = misura;
-  ponte.dimensione(Math.ceil(r.width), Math.ceil(r.height));
+  ponte.dimensione(w, h);
 }
 
 // Rettangoli che ricevono i clic: Python lascia passare il resto ai programmi sotto.
