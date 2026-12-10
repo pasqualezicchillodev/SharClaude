@@ -22,11 +22,18 @@ $excludes = @(
 )
 $excludeArgs = foreach ($m in $excludes) { '--exclude-module'; $m }
 
+# PyInstaller logs warnings on stderr (6.19 even hits a logging bug in its QtQml hook). Windows PowerShell 5.1
+# turns any native stderr output into a terminating error under 'Stop', so relax it for this call and
+# trust the exit code instead.
+$ErrorActionPreference = 'Continue'
 & python -m PyInstaller --noconfirm --clean --windowed --name Claudio `
     --distpath "$PSScriptRoot\dist" --workpath "$PSScriptRoot\build" --specpath "$PSScriptRoot\build" `
     @excludeArgs `
-    --add-data "$PSScriptRoot\ui;ui" "$PSScriptRoot\mascotte.pyw"
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    --add-data "$PSScriptRoot\ui;ui" "$PSScriptRoot\mascotte.pyw" 2>&1 | ForEach-Object { "$_" }
+$pyiExit = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($pyiExit -ne 0) { Write-Error "PyInstaller failed with exit code $pyiExit"; exit $pyiExit }
+if (-not (Test-Path "$PSScriptRoot\dist\Claudio\Claudio.exe")) { Write-Error 'Claudio.exe was not produced'; exit 1 }
 
 $distDir = Join-Path $PSScriptRoot 'dist\Claudio'
 $qtDir = Join-Path $distDir '_internal\PySide6'
