@@ -12,6 +12,7 @@
 - **Build & repository hygiene (`build.ps1`, `LICENSE`, `README.md`, `COMMANDS.md`)**: MIT license added (`LICENSE-COUCOU.txt` retained for adapted Coucou code/CSS), unused Qt modules/debug/locales pruned from `dist\Claudio`, all docs aligned in English, no third-party pet assets or personal paths in tracked files.
 
 ## Next Steps
+0. **Fix the mascot jump**: for a few milliseconds, when the bubble switches (pill ↔ request card, collapse/expand) and during some other animations, Claudio's image appears in another position before settling back. Likely cause: the window is resized and re-anchored bottom-right after the content changes size (`dimensiona()` in `ui/app.js` → `Ponte.dimensione()` in `mascotte.pyw`), so for a frame the page is drawn with the old window geometry.
 1. **Release decisions & publishing**:
    - Confirm final app name, custom icon, and optional sounds (deciding whether to rename internal `mascotte-claude` identifiers, app data folder, pipe name, and hook matching).
    - Decide whether to include `ui/skin/claudio.codex-pet.zip` (generated from a Gemini image) in the public repository and release binary.
