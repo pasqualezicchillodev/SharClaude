@@ -199,3 +199,26 @@ def test_agenti_e_promemoria_non_cambiano_lo_stato():
     # Una richiesta di permesso da un agente invece si vede sempre.
     s.applica(ev("PermissionRequest", tool_name="Bash", agent_id="a1"), ora=9)
     assert s.riassunto(ora=9)["stato"] == "attesa"
+
+
+def test_agenti_lanciati_contano_come_lavoro_finche_sono_attivi():
+    # Sequenza presa dal diario: due worker in background dopo lo Stop della sessione.
+    s = Sessioni()
+    s.applica(ev("Stop"), ora=0)
+    s.applica(ev("PreToolUse", tool_name="Write", agent_id="w1", agent_type="worker"), ora=1)
+    s.applica(ev("PreToolUse", tool_name="Bash", agent_id="w2", agent_type="worker"), ora=2)
+    r = s.riassunto(ora=2)
+    assert (r["stato"], r["testo"]) == ("lavoro", "2 agenti al lavoro")
+    s.applica(ev("SubagentStop", agent_id="interno"), ora=3)  # agente interno: ignorato
+    s.applica(ev("SubagentStop", agent_id="w1", agent_type="worker"), ora=4)
+    assert s.riassunto(ora=4)["testo"] == "un agente al lavoro"
+    s.applica(ev("SubagentStop", agent_id="w2", agent_type="worker"), ora=5)
+    assert s.riassunto(ora=5)["stato"] == "finito"
+    # Un agente interrotto senza SubagentStop smette di contare dopo AGENTE_SCADUTO.
+    s.applica(ev("PreToolUse", tool_name="Bash", agent_id="w3", agent_type="worker"), ora=10)
+    assert s.riassunto(ora=10)["stato"] == "lavoro"
+    assert s.riassunto(ora=10 + 601)["stato"] == "finito"
+    # Una richiesta della sessione resta in primo piano anche con agenti attivi.
+    s.applica(ev("PreToolUse", tool_name="Bash", agent_id="w4", agent_type="worker"), ora=700)
+    s.applica(ev("PermissionRequest", tool_name="Bash"), ora=701)
+    assert s.riassunto(ora=701)["stato"] == "attesa"

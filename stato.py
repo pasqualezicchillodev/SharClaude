@@ -66,6 +66,18 @@ def _transizione(ev: dict) -> tuple[str, str] | None:
     return None
 
 
+AGENTE_SCADUTO = 600  # s senza eventi: un agente interrotto senza SubagentStop non conta più
+
+
+def _vista(v: dict, ora: float) -> tuple[str, str]:
+    """Stato e testo da mostrare: gli agenti attivi contano come lavoro se la sessione è
+    ferma (pronta o finita); attesa ed errore restano in primo piano."""
+    attivi = [t for t in v.get("agenti", {}).values() if t >= ora - AGENTE_SCADUTO]
+    if attivi and PRIORITA[v["stato"]] < PRIORITA["lavoro"]:
+        return "lavoro", "un agente al lavoro" if len(attivi) == 1 else f"{len(attivi)} agenti al lavoro"
+    return v["stato"], v["testo"]
+
+
 class Sessioni:
     def __init__(self):
         self.s: dict[str, dict] = {}
@@ -77,14 +89,28 @@ class Sessioni:
         if ev.get("hook_event_name") == "SessionEnd":
             self.s.pop(sid, None)
             return
+        aid = ev.get("agent_id")
+        if aid and ev.get("agent_type"):
+            # Agente lanciato dall'utente (quelli interni di Claude Code non hanno agent_type):
+            # la sessione si mostra al lavoro finché ne resta qualcuno attivo.
+            sessione = self._sessione(sid, ev, ora)
+            if ev.get("hook_event_name") == "SubagentStop":
+                sessione["agenti"].pop(aid, None)
+            else:
+                sessione["agenti"][aid] = ora
+            sessione["agg"] = ora
         nuovo = _transizione(ev)
         if nuovo is None:
             return
-        sessione = self.s.setdefault(sid, {"progetto": progetto(ev.get("cwd"))})
+        sessione = self._sessione(sid, ev, ora)
         sessione["stato"], sessione["testo"] = nuovo
         sessione["agg"] = ora
         if finestra is not None:
             sessione["finestra"] = finestra
+
+    def _sessione(self, sid: str, ev: dict, ora: float) -> dict:
+        return self.s.setdefault(sid, {"progetto": progetto(ev.get("cwd")), "stato": "pronto",
+                                       "testo": "pronto", "agg": ora, "agenti": {}})
 
     def finestra(self, sid: str) -> int:
         return self.s.get(sid, {}).get("finestra", 0)
@@ -100,12 +126,13 @@ class Sessioni:
             del self.s[sid]
         if not self.s:
             return {"stato": "pronto", "progetto": "", "testo": "", "altre": 0, "sessione": ""}
-        sid = max(self.s, key=lambda k: (PRIORITA[self.s[k]["stato"]], self.s[k]["agg"]))
-        scelta = self.s[sid]
+        viste = {k: _vista(v, ora) for k, v in self.s.items()}
+        sid = max(self.s, key=lambda k: (PRIORITA[viste[k][0]], self.s[k]["agg"]))
+        stato, testo = viste[sid]
         return {
             "sessione": sid,  # il clic sulla pill porta avanti la sua finestra
-            "stato": scelta["stato"],
-            "progetto": scelta["progetto"],
-            "testo": scelta["testo"],
+            "stato": stato,
+            "progetto": self.s[sid]["progetto"],
+            "testo": testo,
             "altre": len(self.s) - 1,
         }
