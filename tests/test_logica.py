@@ -181,3 +181,21 @@ def test_la_pill_dice_dove_si_risponde():
     assert s.riassunto(ora=1)["testo"] == "ti fa una domanda"
     s.applica(ev("PermissionRequest", sid="a", tool_name="ExitPlanMode"), ora=2)
     assert s.riassunto(ora=2)["testo"] == "rispondi nel terminale"
+
+
+def test_agenti_e_promemoria_non_cambiano_lo_stato():
+    # Caso reale: dopo lo Stop arrivava il SubagentStop di un agente interno di Claude Code.
+    s = Sessioni()
+    s.applica(ev("Stop"), ora=0)
+    for i, evento in enumerate([
+        ev("SubagentStop", agent_id="a1"),
+        ev("SubagentStart", agent_id="a1"),
+        ev("PreToolUse", tool_name="Bash", agent_id="a1"),
+        ev("Notification", notification_type="idle_prompt", message="Claude is waiting for your input"),
+        ev("Notification", message="Claude is waiting for your input"),
+    ], start=1):
+        s.applica(evento, ora=i)
+        assert s.riassunto(ora=i)["stato"] == "finito", evento
+    # Una richiesta di permesso da un agente invece si vede sempre.
+    s.applica(ev("PermissionRequest", tool_name="Bash", agent_id="a1"), ora=9)
+    assert s.riassunto(ora=9)["stato"] == "attesa"

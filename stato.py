@@ -32,10 +32,20 @@ def obiettivo(strumento: str, tool_input) -> str:
 
 def _transizione(ev: dict) -> tuple[str, str] | None:
     strumento = ev.get("tool_name") or ""
-    match ev.get("hook_event_name"):
+    evento = ev.get("hook_event_name")
+    # Gli agenti (anche quelli interni che Claude Code fa girare dopo la risposta) non cambiano
+    # lo stato: il loro SubagentStop arrivava dopo lo Stop e rimetteva la mascotte al lavoro.
+    # Restano le richieste, che fermano Claude finché non rispondi.
+    if (ev.get("agent_id") or evento in ("SubagentStart", "SubagentStop")) and evento != "PermissionRequest":
+        return None
+    # Il promemoria dopo un minuto di inattività non chiede niente: la mascotte resta com'è.
+    if evento == "Notification" and (ev.get("notification_type") == "idle_prompt"
+                                     or "waiting for your input" in (ev.get("message") or "")):
+        return None
+    match evento:
         case "SessionStart":
             return "pronto", "pronto"
-        case "UserPromptSubmit" | "PostToolUse" | "SubagentStart" | "SubagentStop":
+        case "UserPromptSubmit" | "PostToolUse":
             return "lavoro", PENSA
         case "PreToolUse":
             return "lavoro", strumento or PENSA

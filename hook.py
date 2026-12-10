@@ -198,8 +198,23 @@ class Genitore:
         return bool(self._h) and self._k.WaitForSingleObject(self._h, 0) == 0
 
 
+def _diario(dati: dict | None) -> None:
+    """Diagnosi: se esiste il file-segnale CARTELLA/diario-eventi, ci aggiunge una riga per
+    evento (solo nomi e identificativi, niente contenuti). Ogni errore si ignora."""
+    try:
+        f = canale.CARTELLA / "diario-eventi"
+        if dati is not None and f.exists():
+            campi = ("hook_event_name", "session_id", "agent_id", "agent_type", "tool_name")
+            riga = {"ora": time.strftime("%H:%M:%S")} | {k: dati.get(k) for k in campi if dati.get(k)}
+            with open(f, "a", encoding="utf-8") as out:
+                out.write(json.dumps(riga) + "\n")
+    except Exception:
+        pass
+
+
 def main() -> None:
     dati = prepara(sys.stdin.buffer.read(), sys.argv[1] if len(sys.argv) > 1 else "")
+    _diario(dati)
     decisione = None
     if dati is not None:
         attende = aspetta_decisione(dati)
