@@ -1,7 +1,8 @@
 """Relay che Claude Code lancia a ogni evento di hook.
 
 Legge il JSON dell'hook da stdin, lo passa all'app della mascotte sulla named pipe
-(canale.py) e, solo per PermissionRequest, aspetta il clic su Consenti o Nega.
+(canale.py) e, solo per PermissionRequest, aspetta il clic su Consenti o Nega o le
+risposte alle domande di AskUserQuestion.
 
 Regola ferrea: non bloccare mai l'agente.
 * Se l'app è chiusa (la pipe non esiste) esce subito con exit 0 e senza output:
@@ -32,9 +33,11 @@ TEMPO_EVENTO = 2.0
 # Campi che non servono alla mascotte e possono essere enormi.
 CAMPI_SCARTATI = ("tool_response", "tool_output", "transcript_path")
 MAX_CAMPO = 2000
-# Strumenti che con "allow" vogliono anche updatedInput (le risposte dell'utente):
-# per loro la mascotte mostra solo "in attesa" e la risposta si dà nel terminale.
-SOLO_TERMINALE = {"AskUserQuestion", "ExitPlanMode"}
+# Con "allow" vuole anche updatedInput, ma la documentazione non dice che cosa metterci né
+# come scegliere il modo dopo il piano, e Coucou non lo gestisce: si approva nel terminale.
+# AskUserQuestion invece si risponde dalla bolla, se le domande si possono mostrare (domande()).
+SOLO_TERMINALE = {"ExitPlanMode"}
+MAX_RISPOSTA = 1024 * 1024  # le risposte alle domande possono superare 1 KB
 
 
 def prepara(raw: bytes, evento_arg: str = "") -> dict | None:
@@ -69,12 +72,63 @@ def _tronca(v):
     return v
 
 
+def domande(dati: dict) -> list | None:
+    """Le domande di AskUserQuestion se la bolla le può mostrare tutte come scelte, se no None
+    (si risponde nel terminale). Come Coucou (island/hooks.ts, askedQuestions): almeno due
+    opzioni con etichetta. In più testi ed etichette distinti, perché le risposte sono
+    indicizzate per testo della domanda ed etichetta."""
+    tool_input = dati.get("tool_input")
+    elenco = tool_input.get("questions") if isinstance(tool_input, dict) else None
+    if dati.get("tool_name") != "AskUserQuestion" or not isinstance(elenco, list) or not elenco:
+        return None
+    testi = set()
+    for d in elenco:
+        if not isinstance(d, dict) or not isinstance(d.get("question"), str) or not d["question"].strip():
+            return None
+        opzioni = d.get("options")
+        if not isinstance(opzioni, list) or not isinstance(d.get("multiSelect", False), bool):
+            return None
+        etichette = [o.get("label") if isinstance(o, dict) else None for o in opzioni]
+        if not all(isinstance(e, str) and e for e in etichette) or len(set(etichette)) != len(etichette):
+            return None
+        if len(etichette) < 2 or d["question"] in testi:
+            return None
+        testi.add(d["question"])
+    return elenco
+
+
 def aspetta_decisione(dati: dict) -> bool:
-    return (
-        dati.get("hook_event_name") == "PermissionRequest"
-        and dati.get("tool_name") not in SOLO_TERMINALE
-        and not dati.get("mascotte_tagliato")
-    )
+    if dati.get("hook_event_name") != "PermissionRequest" or dati.get("mascotte_tagliato"):
+        return False
+    if dati.get("tool_name") == "AskUserQuestion":
+        return domande(dati) is not None
+    return dati.get("tool_name") not in SOLO_TERMINALE
+
+
+def _risposte(dati: dict, scelta: str) -> dict | None:
+    """Da {"answers": {testo: etichetta | [etichette]}} della bolla al formato documentato
+    (https://code.claude.com/docs/en/hooks, AskUserQuestion): testo della domanda → etichetta,
+    scelte multiple unite da virgole. None se non risponde esattamente alle domande poste."""
+    try:
+        risposte = json.loads(scelta)["answers"]
+    except (ValueError, TypeError, KeyError):
+        return None
+    elenco = domande(dati)
+    if elenco is None or not isinstance(risposte, dict) or len(risposte) != len(elenco):
+        return None
+    fuori = {}
+    for d in elenco:
+        etichette = [o["label"] for o in d["options"]]
+        r = risposte.get(d["question"])
+        if d.get("multiSelect"):
+            if not isinstance(r, list) or not r or not all(isinstance(x, str) and x in etichette for x in r):
+                return None
+            fuori[d["question"]] = ", ".join(e for e in etichette if e in r)
+        elif isinstance(r, str) and r in etichette:
+            fuori[d["question"]] = r
+        else:
+            return None
+    return fuori
 
 
 def risposta(dati: dict, decisione: str | None) -> str | None:
@@ -84,7 +138,14 @@ def risposta(dati: dict, decisione: str | None) -> str | None:
     if not aspetta_decisione(dati):
         return None
     scelta = (decisione or "").strip()
-    if scelta == "allow":
+    if dati.get("tool_name") == "AskUserQuestion":
+        # "allow" da solo non basta: le risposte vanno in updatedInput, accanto alle domande
+        # originali (tool_input non è stato tagliato, se no aspetta_decisione sarebbe False).
+        risposte = _risposte(dati, scelta)
+        if risposte is None:
+            return None
+        decision = {"behavior": "allow", "updatedInput": {**dati["tool_input"], "answers": risposte}}
+    elif scelta == "allow":
         decision = {"behavior": "allow"}
     elif scelta == "deny":
         decision = {"behavior": "deny", "message": "Negato dalla mascotte"}
@@ -115,7 +176,7 @@ def parla(dati: dict, attende: bool) -> str | None:
                 pass
             return None
         try:
-            return conn.recv_bytes(1024).decode("utf-8", "replace")
+            return conn.recv_bytes(MAX_RISPOSTA).decode("utf-8", "replace")
         except (EOFError, OSError):
             return None
 

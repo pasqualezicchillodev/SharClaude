@@ -1,9 +1,11 @@
 # Claudio — Desktop Mascot for Claude Code (provisional name)
 
-A small always-on-top desktop mascot for Windows 11 that tracks your Claude Code sessions (terminal and VS Code) and lets you approve or deny permission prompts with a single click, inspired by [Coucou](https://github.com/Louis-CFM/coucou). Nothing more, nothing less.
+A small always-on-top desktop mascot for Windows 11 that tracks your Claude Code sessions (terminal and VS Code) and lets you approve or deny permission prompts and answer Claude's multiple-choice questions with a single click, inspired by [Coucou](https://github.com/Louis-CFM/coucou). Nothing more, nothing less.
 
 - **Session states**: ready, working (showing the active tool), waiting for input, done, and error. With multiple active sessions, it surfaces the one needing attention first, displaying its project folder name and how many other sessions are running (`+2`).
-- **Permission prompts**: shows a card with the tool name, full command (scrollable if long), and *Nega* / *Consenti* (Deny / Allow) buttons. If you do not click within ~110 seconds, the card disappears and Claude Code falls back to prompting in the terminal. Interactive questions (`AskUserQuestion`), plan-mode exits (`ExitPlanMode`), and commands longer than 2000 characters always stay in the terminal (the pill says «rispondi nel terminale»).
+- **Permission prompts**: shows a card with the tool name, full command (scrollable if long), and *Nega* / *Consenti* (Deny / Allow) buttons. If you do not click within ~110 seconds, the card disappears and Claude Code falls back to prompting in the terminal.
+- **Questions (`AskUserQuestion`)**: the same card shows Claude's questions one at a time, with each option as a button (hover for its description). A click answers a single-choice question; for a multiple-choice question pick the options, then *Fatto* (Done). *Rispondi nel terminale* (Answer in the terminal) hands the question back to the terminal, for example to type your own answer. The same ~110-second limit applies.
+- **Terminal only**: plan approvals (`ExitPlanMode`), questions the card cannot show as buttons (fewer than two options, repeated question text or option labels), and requests with any field longer than 2000 characters stay in the terminal (the pill says «rispondi nel terminale»).
 - **Transparent window**: always on top with no taskbar entry; only the mascot, status pill, and permission card are drawn, each with its own dark Dracula background. Clicks on empty space pass straight through to windows underneath. Drag the mascot to reposition it—your position is remembered across restarts.
 - **Collapsible idle bubble**: a circular toggle button on the corner of the mascot hides or reveals the status pill (permission cards still appear when needed). When no sessions are active (e.g. on startup), the pill displays «Claudio» and «nessuna sessione attiva».
 - **Click the pill to focus**: clicking the status pill brings the active session's window (Windows Terminal, classic console, or VS Code) to the foreground, restoring it if minimized.
@@ -65,7 +67,7 @@ Your choice persists in `%LOCALAPPDATA%\mascotte-claude\aspetto.json`. State-to-
 
 ## How It Works
 
-- `hook.py` is invoked by Claude Code on each hook event, reads JSON from stdin, and forwards it over a Windows named pipe (`canale.py`). Only `PermissionRequest` waits for a user click; all other events wait up to 0.5 s for the app to close the connection (just a few milliseconds in practice). If the mascot app is not running, `hook.py` exits immediately with code `0` and no output so Claude Code continues uninterrupted.
+- `hook.py` is invoked by Claude Code on each hook event, reads JSON from stdin, and forwards it over a Windows named pipe (`canale.py`). Only `PermissionRequest` waits for a user click; for `AskUserQuestion` the hook answers `allow` with `updatedInput` holding the original `questions` plus an `answers` map (question text → option label, multiple choices joined with `, `), the format documented in the [hooks reference](https://code.claude.com/docs/en/hooks), and only after checking that the answers match the questions asked; all other events wait up to 0.5 s for the app to close the connection (just a few milliseconds in practice). If the mascot app is not running, `hook.py` exits immediately with code `0` and no output so Claude Code continues uninterrupted.
 - The named pipe is secured with a random 32-byte key stored in `%LOCALAPPDATA%\mascotte-claude\chiave` (`multiprocessing.connection` mutual auth).
 - `server.py` manages session state (`stato.py`) and the permission request queue. `mascotte.pyw` hosts the transparent PySide6 / Qt WebEngine window and exposes Python slots to `ui/app.js` via `QWebChannel` (`ponte`); `aspetto.py` handles preferences, scale clamping, and hit-testing.
 - **Session window lookup (`finestre.py`)**: on a session's first event, the server reads the hook client PID from the pipe and walks its ancestor processes up to `explorer.exe` to find the first visible top-level window (VS Code, directly launched Windows Terminal, or classic console). If no ancestor owns a visible window—for example when Windows Terminal is launched as the default terminal from a shortcut—it falls back to attaching briefly to an ancestor's console (`AttachConsole` / `GetConsoleWindow` / `GetAncestor(GA_ROOTOWNER)`) to locate the hosting terminal window.
@@ -78,10 +80,11 @@ pip install pytest
 python -m pytest -q
 ```
 
-Tests exercise permission responses, timeouts, missing app fallback, session state transitions, pet pack loading, window lookup, and hook installation on temporary files—never touching your running app or real Claude Code settings.
+Tests exercise permission responses, question answers, timeouts, missing app fallback, session state transitions, pet pack loading, window lookup, and hook installation on temporary files—never touching your running app or real Claude Code settings.
 
 ## Known Limitations
 
+- Free-text answers to questions (the terminal's *Other* option) are not available in the card, because the mascot window never takes keyboard focus: use *Rispondi nel terminale*.
 - There is up to an ~80 ms delay before the window becomes clickable after the cursor enters an active region; an extremely fast click may pass through.
 - Idle usage is roughly 3–6% of one CPU core and ~150 MB RAM because Qt WebEngine repaints the transparent window on animation frames.
 - Stale sessions expire after 1 hour of inactivity, cleaned up when the next event arrives.

@@ -12,11 +12,16 @@
     <div id="card" class="card wash view" style="--wash: var(--wash-amber)" hidden>
       <div class="stack">
         <div class="who-row" data-stato="attesa">
-          <span class="dot"></span><span class="n" id="card-progetto"></span><span>chiede il permesso</span>
+          <span class="dot"></span><span class="n" id="card-progetto"></span><span id="card-azione">chiede il permesso</span>
         </div>
-        <div class="code"><span class="prompt">&gt;</span><span id="card-obiettivo"></span></div>
+        <div class="code" id="card-codice"><span class="prompt">&gt;</span><span id="card-obiettivo"></span></div>
+        <!-- Domanda di AskUserQuestion (Coucou): una alla volta, le opzioni sono pulsanti. -->
+        <div class="domanda-testo" id="domanda-testo" hidden></div>
+        <div class="opzioni" id="domanda-opzioni" hidden></div>
         <div class="actions">
           <span class="sub" id="card-coda"></span>
+          <button class="link-btn" id="terminale" hidden>Rispondi nel terminale</button>
+          <button class="btn primary" id="fatto" hidden>Fatto</button>
           <button class="btn secondary" id="nega">Nega</button>
           <button class="btn primary" id="consenti">Consenti</button>
         </div>

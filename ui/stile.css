@@ -34,6 +34,7 @@
   --indigo: #6366f1;
   /* Colori della "wash" sul fondo della card (layout.ts, washRGBA). */
   --wash-amber: rgba(255, 184, 108, 0.30);
+  --wash-cyan: rgba(139, 233, 253, 0.22);
 }
 
 /* Finestra trasparente: ogni elemento ha il suo fondo, il resto lascia vedere il desktop. */
@@ -195,6 +196,33 @@ html, body {
   user-select: none;
 }
 
+/* display:flex di .code e .btn vincerebbe sull'attributo hidden */
+.card [hidden] { display: none; }
+
+.domanda-testo {
+  font: 600 13px var(--font);
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 7.5em;
+  overflow-y: auto;
+  user-select: text;
+}
+
+.opzioni {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.opzioni .btn {
+  white-space: normal;
+  text-align: left;
+  max-width: 100%;
+}
+
+.btn.off { opacity: 0.45; }
+
 .sub {
   font: 400 12px var(--font);
   color: var(--dim);
@@ -225,6 +253,17 @@ html, body {
 .btn.secondary { background: var(--linea); color: var(--ink-2); }
 .btn.secondary:hover { background: #565a70; }
 .btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+.link-btn {
+  background: none;
+  border: 0;
+  color: var(--dim);
+  font: 400 12px var(--font);
+  padding: 7px 4px;
+  cursor: default;
+}
+
+.link-btn:hover { text-decoration: underline; }
 
 /* ── Pill di stato ────────────────────────────────────────────────────────── */
 

@@ -20,6 +20,19 @@ PERMESSO = {
     "tool_name": "Bash",
     "tool_input": {"command": "rm -rf build"},
 }
+DOMANDA = {
+    "session_id": "s7",
+    "cwd": r"C:\progetti\delta",
+    "hook_event_name": "PermissionRequest",
+    "tool_name": "AskUserQuestion",
+    "tool_input": {"questions": [
+        {"question": "Quale database?", "header": "DB", "multiSelect": False,
+         "options": [{"label": "SQLite", "description": "un file"}, {"label": "Postgres", "description": "un server"}]},
+        {"question": "Che cosa aggiungo?", "header": "Extra", "multiSelect": True,
+         "options": [{"label": "test"}, {"label": "docs"}, {"label": "CI"}]},
+    ]},
+}
+RISPOSTE = {"answers": {"Quale database?": "Postgres", "Che cosa aggiungo?": ["CI", "test"]}}
 
 
 @pytest.fixture(scope="module")
@@ -92,8 +105,9 @@ def test_timeout_app_nessuna_decisione(server):
     assert server.stato_ui()["riassunto"]["stato"] == "attesa"  # si risponde nel terminale
 
 
-def test_timeout_hook_nessuna_decisione(server):
-    codice, out, durata = lancia(PERMESSO, env={"MASCOTTE_TEMPO_DECISIONE": "1"})
+@pytest.mark.parametrize("richiesta", [PERMESSO, DOMANDA])
+def test_timeout_hook_nessuna_decisione(server, richiesta):
+    codice, out, durata = lancia(richiesta, env={"MASCOTTE_TEMPO_DECISIONE": "1"})
     assert (codice, out) == (0, "")
     assert durata < 5
     assert aspetta(lambda: server.stato_ui()["richiesta"] is None)  # la card sparisce
@@ -189,6 +203,89 @@ def test_decisione_dopo_la_scadenza_e_rifiutata(server):
         assert p.stdout.read() == b""
     finally:
         server.tempo_decisione = 108
+
+
+def test_risposta_alla_domanda_dalla_bolla(server):
+    clicca_quando_arriva(server, json.dumps(RISPOSTE))
+    codice, out, _ = lancia(DOMANDA)
+    assert codice == 0
+    assert json.loads(out)["hookSpecificOutput"]["decision"] == {
+        "behavior": "allow",
+        "updatedInput": {**DOMANDA["tool_input"], "answers": {"Quale database?": "Postgres", "Che cosa aggiungo?": "test, CI"}},
+    }
+    assert aspetta(lambda: server.sessioni.s["s7"]["stato"] == "lavoro")
+
+
+def test_la_card_della_domanda_porta_le_domande_e_accetta_solo_risposte(server):
+    p = lancia(DOMANDA, attendi=False)
+    try:
+        assert aspetta(lambda: server.stato_ui()["richiesta"])
+        r = server.stato_ui()["richiesta"]
+        assert r["domande"] == DOMANDA["tool_input"]["questions"]
+        assert server.sessioni.s["s7"]["testo"] == "ti fa una domanda"
+        for non_risposta in ("allow", "deny", "boh", json.dumps({"answers": {"Quale database?": "Postgres"}})):
+            assert server.decidi(r["id"], non_risposta) is False
+        assert server.decidi(r["id"], json.dumps(RISPOSTE)) is True
+        p.wait(timeout=10)
+        assert json.loads(p.stdout.read())["hookSpecificOutput"]["decision"]["behavior"] == "allow"
+    finally:
+        p.kill()
+
+
+def test_un_permesso_non_accetta_risposte_e_non_porta_domande(server):
+    p = lancia(PERMESSO, attendi=False)
+    try:
+        assert aspetta(lambda: server.stato_ui()["richiesta"])
+        r = server.stato_ui()["richiesta"]
+        assert r["domande"] is None
+        assert server.decidi(r["id"], json.dumps(RISPOSTE)) is False
+        assert server.decidi(r["id"], "deny") is True
+        p.wait(timeout=10)
+        assert json.loads(p.stdout.read())["hookSpecificOutput"]["decision"]["behavior"] == "deny"
+    finally:
+        p.kill()
+
+
+@pytest.mark.parametrize("richiesta", [PERMESSO, DOMANDA])
+def test_rispondi_nel_terminale_libera_subito_l_hook(server, richiesta):
+    clicca_quando_arriva(server, "terminale")
+    codice, out, durata = lancia(richiesta)
+    assert (codice, out) == (0, "")  # nessuna decisione: Claude Code chiede nel terminale
+    assert durata < 5
+    assert aspetta(lambda: server.stato_ui()["richiesta"] is None)
+
+
+def test_risposte_lunghe_arrivano_intere(server):
+    lunga = "x" * 1900
+    domande = [{"question": f"D{i}?", "multiSelect": True,
+                "options": [{"label": f"{j}{lunga}"} for j in range(4)]} for i in range(4)]
+    richiesta = {**DOMANDA, "tool_input": {"questions": domande}}
+    risposte = {d["question"]: [o["label"] for o in d["options"]] for d in domande}
+    clicca_quando_arriva(server, json.dumps({"answers": risposte}))
+    codice, out, _ = lancia(richiesta)
+    assert codice == 0
+    answers = json.loads(out)["hookSpecificOutput"]["decision"]["updatedInput"]["answers"]
+    assert answers["D3?"] == ", ".join(risposte["D3?"])
+
+
+def test_hook_nuovo_con_la_mascotte_vecchia_va_al_terminale(tmp_path):
+    # La mascotte già aperta ha il server vecchio: per AskUserQuestion non aspetta e chiude
+    # la connessione. L'hook nuovo deve uscire subito, senza decisione.
+    import canale
+    from multiprocessing.connection import Listener
+    pipe = rf"\\.\pipe\mascotte-claude-vecchia-{os.getpid()}"
+    ascolta = Listener(pipe, family="AF_PIPE", authkey=canale.chiave_o_nuova())
+
+    def vecchio_server():
+        with ascolta.accept() as conn:
+            conn.recv_bytes()
+    threading.Thread(target=vecchio_server, daemon=True).start()
+    try:
+        codice, out, durata = lancia(DOMANDA, env={"MASCOTTE_PIPE": pipe})
+    finally:
+        ascolta.close()
+    assert (codice, out) == (0, "")
+    assert durata < 2
 
 
 def test_chiave_creata_una_volta_sola(tmp_path, monkeypatch):

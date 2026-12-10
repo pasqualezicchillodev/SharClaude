@@ -11,12 +11,14 @@ from multiprocessing.connection import Listener
 
 import canale
 import finestre
-from hook import aspetta_decisione
+from hook import aspetta_decisione, domande, risposta
 from stato import Sessioni, obiettivo, progetto
 
 # L'app rinuncia prima dell'hook (110 s), così la card sparisce prima che l'hook esca.
 TEMPO_DECISIONE = 108
 MAX_MESSAGGIO = 4 * 1024 * 1024
+# Scelta della bolla "rispondi nel terminale": nessuna decisione, l'hook esce subito in silenzio.
+TERMINALE = "terminale"
 
 
 class Server:
@@ -70,6 +72,8 @@ class Server:
             "progetto": progetto(ev.get("cwd")),
             "strumento": ev.get("tool_name") or "?",
             "obiettivo": obiettivo(ev.get("tool_name") or "", ev.get("tool_input")),
+            "domande": domande(ev),  # AskUserQuestion: la card mostra le domande, se no None
+            "_ev": ev,
             "_pronta": threading.Event(),
             "_decisione": None,
         }
@@ -100,13 +104,16 @@ class Server:
                 self.sessioni.risolto(r["sessione"])
 
     def decidi(self, rid: int, scelta: str) -> bool:
-        if scelta not in ("allow", "deny"):
-            return False
+        """`scelta`: "allow", "deny", le risposte alle domande in JSON, o TERMINALE."""
         with self._lock:
             r = self.richieste.get(rid)
             if r is None or r["_pronta"].is_set():
                 return False
-            r["_decisione"] = scelta
+            if scelta != TERMINALE:
+                # Solo ciò che l'hook trasformerà in una decisione: se no un clic si perderebbe.
+                if risposta(r["_ev"], scelta) is None:
+                    return False
+                r["_decisione"] = scelta
             r["_pronta"].set()
         return True
 

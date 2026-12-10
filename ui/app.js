@@ -9,6 +9,11 @@ const GUARDIA_MS = 600;
 
 let richiestaId = null;
 let mostrataAlle = 0;
+let domande = null; // AskUserQuestion: array di Claude Code, o null per un permesso normale
+let indice = 0; // domanda corrente
+let risposte = {};
+let scelte = []; // indici delle opzioni attive nella multi-select
+let chiaveDomanda = "";
 let ultimaPill = "";
 let ultimaMisura = "";
 let chiusura = null;
@@ -61,6 +66,18 @@ function aggiorna(s) {
     if (q.id !== richiestaId) {
       richiestaId = q.id;
       mostrataAlle = performance.now();
+      indice = 0;
+      risposte = {};
+      scelte = [];
+    }
+    domande = q.domande || null;
+    for (const id of ["card-codice", "nega", "consenti"]) $(id).hidden = !!domande;
+    for (const id of ["domanda-testo", "domanda-opzioni", "terminale"]) $(id).hidden = !domande;
+    card.style.setProperty("--wash", domande ? "var(--wash-cyan)" : "var(--wash-amber)");
+    if (domande) mostraDomanda();
+    else {
+      $("card-azione").textContent = "chiede il permesso";
+      $("fatto").hidden = true;
     }
     clearTimeout(chiusura);
     $("card-progetto").textContent = q.progetto || "Claude";
@@ -101,9 +118,54 @@ $("riduci").addEventListener("click", () => {
   inviaRettangoli();
 });
 
-function decidi(scelta) {
-  if (richiestaId === null || performance.now() - mostrataAlle < GUARDIA_MS) return;
-  ponte.decidi(richiestaId, scelta);
+// Ogni pulsante della card passa da qui: ignora i clic nei primi istanti.
+const conGuardia = (fn) => () => {
+  if (richiestaId !== null && performance.now() - mostrataAlle >= GUARDIA_MS) fn();
+};
+const decidi = (scelta) => conGuardia(() => ponte.decidi(richiestaId, scelta));
+
+// Si ricostruisce solo se cambia la chiave: aggiorna() gira a ogni evento e rifare i pulsanti
+// tra mousedown e mouseup farebbe perdere il clic (come in Coucou).
+function mostraDomanda() {
+  const n = domande.length, i = Math.min(indice, n - 1), d = domande[i];
+  const chiave = `${richiestaId}|${indice}|${scelte}`;
+  if (chiave === chiaveDomanda) return;
+  chiaveDomanda = chiave;
+  $("card-azione").textContent = n > 1 ? `ti chiede (${i + 1} di ${n})` : "ti chiede";
+  $("domanda-testo").textContent = d.question;
+  const bottone = (classe, testo, fn) => {
+    const b = document.createElement("button");
+    b.className = classe;
+    b.textContent = testo;
+    // Dopo l'ultima risposta la richiesta è già partita: i clic non fanno più nulla.
+    b.addEventListener("click", conGuardia(() => { if (indice < n) fn(); }));
+    return b;
+  };
+  const bottoni = d.options.map((o, k) => {
+    const on = scelte.includes(k);
+    const b = bottone(`btn ${on ? "primary" : "secondary"}`, o.label, () => {
+      if (!d.multiSelect) return rispondi(d, o.label);
+      scelte = on ? scelte.filter((x) => x !== k) : [...scelte, k];
+      mostraDomanda();
+      dimensiona();
+    });
+    b.title = o.description || "";
+    return b;
+  });
+  // Fatto sta fra le azioni, non fra le opzioni: viola come un'opzione scelta, lì si confonderebbe.
+  $("fatto").hidden = !d.multiSelect;
+  $("fatto").classList.toggle("off", !scelte.length);
+  $("domanda-opzioni").replaceChildren(...bottoni);
+}
+
+function rispondi(d, valore) {
+  risposte[d.question] = valore;
+  scelte = [];
+  indice += 1;
+  mostrataAlle = performance.now(); // i pulsanti della domanda dopo compaiono sotto il cursore
+  if (indice >= domande.length) ponte.decidi(richiestaId, JSON.stringify({ answers: risposte }));
+  mostraDomanda();
+  dimensiona();
 }
 
 // La finestra ha la misura del contenuto; le zone vuote sono comunque trasparenti ai clic.
@@ -131,7 +193,12 @@ function inviaRettangoli() {
 }
 setInterval(inviaRettangoli, 200);
 
-$("consenti").addEventListener("click", () => decidi("allow"));
+$("consenti").addEventListener("click", decidi("allow"));
+$("terminale").addEventListener("click", decidi("terminale"));
+$("fatto").addEventListener("click", conGuardia(() => {
+  const d = domande?.[indice]; // dopo l'ultima risposta non c'è più: nessun secondo invio
+  if (d?.multiSelect && scelte.length) rispondi(d, d.options.filter((_, k) => scelte.includes(k)).map((o) => o.label));
+}));
 $("pill").addEventListener("click", () => { if (sessionePill) ponte?.attiva(sessionePill); });
 $("mascotte").addEventListener("mousedown", (e) => {
   if (e.button === 0) ponte?.trascina();
@@ -148,7 +215,7 @@ $("mascotte").addEventListener("wheel", (e) => {
   rotella -= passi * 90;
   ponte?.ruota(passi); // Python limita, salva e rimanda la scala con applicaScala()
 }, { passive: false });
-$("nega").addEventListener("click", () => decidi("deny"));
+$("nega").addEventListener("click", decidi("deny"));
 
 // Aspetto "a sprite" (pacchetto pet di Codex, vedi pet.py): una riga della griglia per
 // stato, i fotogrammi scorrono da sinistra. Le righe che non ripetono si fermano sull'ultimo.

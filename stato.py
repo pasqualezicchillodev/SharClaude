@@ -2,6 +2,8 @@
 import time
 from pathlib import PureWindowsPath
 
+from hook import aspetta_decisione
+
 # Quale sessione mostrare quando ce n'è più d'una: prima quella che richiede attenzione.
 PRIORITA = {"attesa": 4, "errore": 3, "lavoro": 2, "finito": 1, "pronto": 0}
 # shortcut: una sessione sparisce dopo un'ora senza eventi, ma solo quando arriva un
@@ -39,8 +41,10 @@ def _transizione(ev: dict) -> tuple[str, str] | None:
             return "lavoro", strumento or PENSA
         case "PostToolUseFailure":
             return "errore", f"{strumento} non riuscito"
-        case "PermissionRequest" if ev.get("mascotte_tagliato") or strumento in ("AskUserQuestion", "ExitPlanMode"):
+        case "PermissionRequest" if not aspetta_decisione(ev):
             return "attesa", "rispondi nel terminale"
+        case "PermissionRequest" if strumento == "AskUserQuestion":
+            return "attesa", "ti fa una domanda"
         case "PermissionRequest":
             return "attesa", f"permesso: {strumento}"
         case "Notification":

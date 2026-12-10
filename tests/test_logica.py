@@ -1,7 +1,7 @@
 """Test della logica pura: preparazione del payload, risposta al permesso, stati delle sessioni."""
 import json
 
-from hook import MAX_CAMPO, prepara, risposta
+from hook import MAX_CAMPO, aspetta_decisione, prepara, risposta
 from stato import Sessioni, obiettivo
 
 PERMESSO = {"hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": {"command": "ls"}}
@@ -24,7 +24,7 @@ def test_senza_clic_nessuna_decisione():
 def test_mai_decisioni_fuori_da_permission_request():
     for evento in ("PreToolUse", "PostToolUse", "Stop", "Notification", ""):
         assert risposta({"hook_event_name": evento, "tool_name": "Bash"}, "allow") is None
-    # Questi strumenti vogliono updatedInput: si risponde nel terminale.
+    # Vogliono updatedInput: ExitPlanMode resta al terminale, a una domanda "allow" non basta.
     for strumento in ("AskUserQuestion", "ExitPlanMode"):
         assert risposta({"hook_event_name": "PermissionRequest", "tool_name": strumento}, "allow") is None
 
@@ -114,3 +114,70 @@ def test_la_sessione_ricorda_la_sua_finestra():
     s.applica(ev("SessionEnd", sid="b"), ora=4)
     s.applica(ev("SessionEnd", sid="a"), ora=4)
     assert s.riassunto(ora=4)["sessione"] == ""  # bolla di riposo: il clic non fa niente
+
+
+DOMANDA = {
+    "hook_event_name": "PermissionRequest",
+    "tool_name": "AskUserQuestion",
+    "tool_input": {"questions": [
+        {"question": "Quale framework?", "header": "Framework", "multiSelect": False,
+         "options": [{"label": "React", "description": "a"}, {"label": "Vue", "description": "b"}]},
+        {"question": "Quali test?", "header": "Test", "multiSelect": True,
+         "options": [{"label": "unit"}, {"label": "e2e"}, {"label": "lint"}]},
+    ]},
+}
+
+
+def test_risposte_alle_domande_nel_formato_documentato():
+    scelta = json.dumps({"answers": {"Quale framework?": "Vue", "Quali test?": ["lint", "unit"]}})
+    assert json.loads(risposta(DOMANDA, scelta)) == {"hookSpecificOutput": {
+        "hookEventName": "PermissionRequest",
+        "decision": {"behavior": "allow", "updatedInput": {
+            **DOMANDA["tool_input"],
+            # Scelte multiple unite da virgole, nell'ordine delle opzioni.
+            "answers": {"Quale framework?": "Vue", "Quali test?": "unit, lint"},
+        }},
+    }}
+
+
+def test_risposte_che_non_rispondono_alle_domande_non_decidono_nulla():
+    def r(a, b):
+        return json.dumps({"answers": {"Quale framework?": a, "Quali test?": b}})
+    for sbagliata in (
+        "allow", "deny", "", None, "terminale", "{", "[]", '{"answers": []}', '{"answers": "Vue"}',
+        json.dumps({"answers": {"Quale framework?": "Vue"}}),  # manca una domanda
+        json.dumps({"answers": {"Quale framework?": "Vue", "Quali test?": ["unit"], "Altro?": "x"}}),
+        r("Angular", ["unit"]),  # etichetta che non esiste
+        r(["Vue"], ["unit"]),  # lista a una domanda a scelta singola
+        r("Vue", []),  # scelta multipla vuota
+        r("Vue", "unit"),  # stringa a una domanda a scelta multipla
+        r("Vue", [{"label": "unit"}]),
+        r("Vue", ["unit", "Vue"]),  # etichetta di un'altra domanda
+    ):
+        assert risposta(DOMANDA, sbagliata) is None, sbagliata
+
+
+def test_domande_che_la_bolla_non_sa_mostrare_restano_al_terminale():
+    def con(**campi):
+        d = {"question": "D?", "options": [{"label": "a"}, {"label": "b"}], **campi}
+        return {**DOMANDA, "tool_input": {"questions": [d]}}
+    assert aspetta_decisione(con()) and aspetta_decisione(DOMANDA)
+    prima = DOMANDA["tool_input"]["questions"][0]
+    for cattiva in (
+        con(options=[{"label": "solo"}]),  # una sola opzione
+        con(options=[{"label": "a"}, {"label": "a"}]),  # etichette uguali
+        con(options=[{"label": "a"}, {"description": "senza etichetta"}]),
+        con(options="ab"), con(question=""), con(question=None), con(multiSelect="true"),
+        {**DOMANDA, "tool_input": {"questions": []}}, {**DOMANDA, "tool_input": {}}, {**DOMANDA, "tool_input": "x"},
+        {**DOMANDA, "tool_input": {"questions": [prima, prima]}},  # risposte indicizzate per testo
+        {**DOMANDA, "mascotte_tagliato": True},  # testo tagliato: si risponderebbe a un'altra domanda
+    ):
+        assert not aspetta_decisione(cattiva), cattiva
+
+
+def test_la_pill_dice_dove_si_risponde():
+    s = Sessioni()
+    s.applica({**DOMANDA, "session_id": "a", "cwd": "C:/p/alfa"}, ora=1)
+    assert s.riassunto(ora=1)["testo"] == "ti fa una domanda"
+    s.applica(ev("PermissionRequest", sid="a", tool_name="ExitPlanMode"), ora=2)
+    assert s.riassunto(ora=2)["testo"] == "rispondi nel terminale"
