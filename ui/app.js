@@ -57,8 +57,6 @@ function aggiorna(s) {
     pill.classList.add("nuova");
   }
 
-  mostraPill();
-
   // Card del permesso.
   const q = s.richiesta;
   const card = $("card");
@@ -95,16 +93,17 @@ function aggiorna(s) {
     richiestaId = null;
     card.classList.remove("on");
     clearTimeout(chiusura);
-    chiusura = setTimeout(() => { card.hidden = true; dimensiona(); }, 170);
+    chiusura = setTimeout(() => { card.hidden = true; mostraPill(); }, 170);
   }
-  dimensiona();
+  mostraPill();
 }
 
-// La pill si vede se c'è un testo e la bolla non è ridotta; il pulsante se c'è qualcosa da
+// La pill si vede se c'è un testo, la bolla non è ridotta e non c'è una richiesta: la card
+// prende il suo posto, così la bolla resta una sola. Il pulsante c'è se c'è qualcosa da
 // ridurre o la bolla è già ridotta.
 function mostraPill() {
   const vuota = !ultimaPill, b = $("riduci");
-  $("pill").hidden = vuota || ridotta;
+  $("pill").hidden = vuota || ridotta || !$("card").hidden;
   b.hidden = vuota && !ridotta;
   b.classList.toggle("su", ridotta);
   b.title = ridotta ? "Mostra la bolla" : "Riduci la bolla";
