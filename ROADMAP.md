@@ -2,7 +2,7 @@
 
 ## Implemented
 - **Transparent PySide6 window (`mascotte.pyw`, `aspetto.py`)**: always-on-top frameless overlay with click-through polling (`WS_EX_TRANSPARENT`), manual dragging, persistent bottom-right anchor, and *Ctrl + mouse wheel* live scaling (default `2.25`, `0.5`–`8`).
-- **Bubble & card layout (`ui/stile.css`, `ui/app.js`)**: Dracula theme, permission card stacked above a two-line pill (project name on top, status/tool below), and a corner button to collapse/restore the pill while keeping permission cards visible.
+- **Bubble & card layout (`ui/stile.css`, `ui/app.js`)**: Dracula theme and a single bubble: requests (permissions, multiple-choice questions) replace the two-line status pill and widen up to 420 px. The status pill is discreet by default (it opens while the mouse is over the mascot or the bubble); the corner button switches between discreet and always open. Requests always show up immediately.
 - **Idle bubble (`ui/app.js`)**: shows «Claudio» and «nessuna sessione attiva» when no session is active, with the collapse button always available.
 - **Default Claudio sprite pack (`ui/skin/claudio.codex-pet.zip`)**: built-in Codex-compatible v1 sprite pack (8×9 grid of `192×208` cells) rendered on `<canvas>` at 8 FPS per state (with `prefers-reduced-motion` support), selectable alongside the SVG skin (`--pet svg`) and additional Codex pet packs in the tray *Mascotte* menu.
 - **Codex pet pack compatibility (`pet.py`, `aspetto.py`)**: supports both v1 (9 rows) and v2 (11 rows, `spriteVersionNumber: 2`) sprite sheets with `192×208` cells, auto-fallback to Claudio if a grid is invalid (syncing the tray checkmark), and listing both `.codex-pet.zip` archives and extracted pet folders (with `pet.json`) in the tray menu.

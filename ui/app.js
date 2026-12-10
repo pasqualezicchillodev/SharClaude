@@ -20,8 +20,11 @@ let chiusura = null;
 let ultimoSeq = 0;
 let ponte = null; // oggetto Python esposto da QWebChannel
 let sessionePill = ""; // sessione mostrata nella pill: il clic porta avanti la sua finestra
-// Bolla ridotta a icona: resta solo la mascotte (la card dei permessi compare comunque).
-let ridotta = localStorage.getItem("bollaRidotta") === "1";
+// Bolla discreta (predefinita): la pill di stato si vede solo col mouse sopra mascotte o
+// bolla. Le richieste compaiono comunque, perché fermano Claude finché non rispondi.
+let ridotta = localStorage.getItem("bollaRidotta") !== "0";
+let sopra = false; // cursore su mascotte o bolla
+let lascia = null;
 
 function aggiorna(s) {
   if (s.seq <= ultimoSeq) return; // stato più vecchio di quello già mostrato
@@ -103,12 +106,26 @@ function aggiorna(s) {
 // ridurre o la bolla è già ridotta.
 function mostraPill() {
   const vuota = !ultimaPill, b = $("riduci");
-  $("pill").hidden = vuota || ridotta || !$("card").hidden;
+  $("pill").hidden = vuota || (ridotta && !sopra) || !$("card").hidden;
   b.hidden = vuota && !ridotta;
   b.classList.toggle("su", ridotta);
-  b.title = ridotta ? "Mostra la bolla" : "Riduci la bolla";
+  b.title = ridotta ? "Tieni la bolla sempre aperta" : "Bolla discreta: si apre col mouse sopra";
   dimensiona();
 }
+
+// Il ritardo in uscita lascia il tempo di passare dalla mascotte alla bolla appena aperta:
+// finché Python non riceve i rettangoli nuovi, quella zona lascia passare il mouse.
+$("riga").addEventListener("mouseenter", () => {
+  clearTimeout(lascia);
+  if (sopra) return;
+  sopra = true;
+  mostraPill();
+  inviaRettangoli();
+});
+$("riga").addEventListener("mouseleave", () => {
+  clearTimeout(lascia);
+  lascia = setTimeout(() => { sopra = false; mostraPill(); inviaRettangoli(); }, 400);
+});
 
 $("riduci").addEventListener("click", () => {
   ridotta = !ridotta;
