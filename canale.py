@@ -44,14 +44,17 @@ def leggi_chiave() -> bytes:
 
 
 def _privato(percorso, flag):
-    """Apre i file nuovi leggibili solo dall'utente (0600); su Windows non cambia nulla."""
+    """macOS: i file nuovi sono leggibili solo dall'utente (0600)."""
     return os.open(percorso, flag, 0o600)
 
 
 def chiave_o_nuova() -> bytes:
-    CARTELLA.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if WINDOWS:
+        CARTELLA.mkdir(parents=True, exist_ok=True)
+    else:  # solo dell'utente
+        CARTELLA.mkdir(mode=0o700, parents=True, exist_ok=True)
     try:
-        with open(FILE_CHIAVE, "xb", opener=_privato) as f:  # esclusivo: due avvii insieme non creano due chiavi
+        with open(FILE_CHIAVE, "xb", opener=None if WINDOWS else _privato) as f:  # esclusivo: due avvii insieme non creano due chiavi
             f.write(secrets.token_bytes(32))
     except FileExistsError:
         pass
