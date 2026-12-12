@@ -2,6 +2,7 @@
 
 Run all commands from the project root (the folder containing `mascotte.pyw`).
 Both PowerShell and Git Bash variants are listed below.
+macOS commands are in [their own section](#macos) at the end.
 
 ## First-Time Setup
 
@@ -97,4 +98,38 @@ python -m pytest -q
 ```
 ```bash
 python -m pytest -q
+```
+
+## macOS
+
+Run from the project root in Terminal (or any terminal). First-time setup, in a virtual environment:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+Launch the mascot in the background; quit it from its menu bar icon, *Esci*. Errors print in the terminal that started it; without a terminal (for example from a login item) they go to `~/Library/Application Support/SharClaude/mascotte.log`:
+
+```bash
+.venv/bin/python mascotte.pyw &
+```
+
+Appearance and size options are the same as on Windows (`--pet`, `--scala`); pet packs go in `~/Documents/mascotte-skins`:
+
+```bash
+.venv/bin/python mascotte.pyw --pet svg &
+```
+
+Add or remove the mascot's hooks in `~/.claude/settings.json` (timestamped backup first; restart open Claude Code sessions afterwards):
+
+```bash
+./install-hooks.sh
+./uninstall-hooks.sh
+```
+
+Tests:
+
+```bash
+.venv/bin/python -m pytest -q
 ```

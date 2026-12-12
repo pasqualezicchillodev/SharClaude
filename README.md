@@ -1,6 +1,6 @@
 # SharClaude — Desktop Mascot for Claude Code
 
-A small always-on-top desktop mascot for Windows 11 that tracks your Claude Code sessions (terminal and VS Code) and lets you approve or deny permission prompts and answer Claude's multiple-choice questions with a single click, inspired by [Coucou](https://github.com/Louis-CFM/coucou). Nothing more, nothing less.
+A small always-on-top desktop mascot for Windows 11 (and macOS, see [macOS](#macos)) that tracks your Claude Code sessions (terminal and VS Code) and lets you approve or deny permission prompts and answer Claude's multiple-choice questions with a single click, inspired by [Coucou](https://github.com/Louis-CFM/coucou). Nothing more, nothing less.
 
 - **Session states**: ready, working (showing the active tool), waiting for input, done, and error. With multiple active sessions, it surfaces the one needing attention first, displaying its project folder name and how many other sessions are running (`+2`).
 - **Permission prompts**: shows a card with the tool name, full command (scrollable if long), and *Nega* / *Consenti* (Deny / Allow) buttons. If you do not click within ~110 seconds, the card disappears and Claude Code falls back to prompting in the terminal.
@@ -38,6 +38,32 @@ If an instance is already running, a second launch exits cleanly. Under `pythonw
 ```powershell
 .\build.ps1
 ```
+
+## macOS
+
+The same app runs on macOS (tested on macOS 27 on Apple silicon with Python 3.14 and PySide6 6.12.1). From the repository folder, in a virtual environment:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+./install-hooks.sh
+.venv/bin/python mascotte.pyw &
+```
+
+`requirements.txt` adds `pyobjc-framework-Cocoa` on macOS only. `install-hooks.sh` / `uninstall-hooks.sh` edit `~/.claude/settings.json` exactly like the PowerShell scripts (same backup, same 12 hooks); the hook command uses the project's `.venv` Python if there is one, otherwise `python3` (override with `PYTHON=...`). If you move the folder or recreate the virtual environment, run `./install-hooks.sh` again.
+
+What differs from Windows:
+
+- **Window**: a non-activating panel at status-window level, on every Space and above full-screen apps; no Dock icon and no Cmd+Tab entry. The tray menu becomes an icon in the menu bar. Clicking the card never takes keyboard focus from the terminal. Click-through uses `NSWindow.ignoresMouseEvents`, toggled with the same 80 ms polling.
+- **Channel**: a Unix socket in `~/Library/Application Support/SharClaude` (folder `0700`, key and socket `0600`) instead of the named pipe. A file lock keeps a single instance and lets a new start replace the socket left behind by a crash.
+- **Click the pill**: brings the session's **app** to the front (Terminal, iTerm2, VS Code, Ghostty, WezTerm, Warp…), not a specific window or tab. The app is found by walking up from the hook's process (PID from the socket, `LOCAL_PEERPID`) to the first app with a Dock icon; iTerm2 sessions are recognised from its `iTermServer` process. If macOS ignores the activation request, it retries with `open -a`.
+- **Data and logs**: `~/Library/Application Support/SharClaude` (`aspetto.json`, `posizione.json`, `chiave`; `mascotte.log` when started without a terminal). Pet packs: `~/Documents/mascotte-skins`.
+
+macOS limitations:
+
+- Sessions inside `tmux` or `screen` are not linked to an app: their process chain ends in the multiplexer's server, so the pill cannot focus them.
+- No `.app` bundle or signed build yet: run it from source. Starting it at login needs a login item or a LaunchAgent that runs `.venv/bin/python mascotte.pyw`.
+- No permission is needed for the mascot itself. Screen Recording, Accessibility or Automation are not used.
 
 ## Installing Hooks
 
@@ -83,6 +109,8 @@ Your choice persists in `%LOCALAPPDATA%\SharClaude\aspetto.json`. State-to-row m
 pip install pytest
 python -m pytest -q
 ```
+
+The same command runs on macOS (`.venv/bin/python -m pytest -q`). Windows-only tests (`tests/test_finestre.py`) are skipped on macOS and macOS-only tests (`tests/test_finestre_mac.py`, `tests/test_canale_mac.py`) are skipped on Windows.
 
 Tests exercise permission responses, question answers, timeouts, missing app fallback, session state transitions, pet pack loading, window lookup, and hook installation on temporary files—never touching your running app or real Claude Code settings.
 
