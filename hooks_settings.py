@@ -1,6 +1,7 @@
 """Install or remove the mascot's hooks in Claude Code's settings.json.
 
-Usage (called by install-hooks.ps1 and uninstall-hooks.ps1):
+Usage (called by install-hooks.ps1 / uninstall-hooks.ps1, or install-hooks.sh /
+uninstall-hooks.sh on macOS):
     python hooks_settings.py install   [--settings <file>]
     python hooks_settings.py uninstall [--settings <file>]
 
@@ -24,9 +25,12 @@ SETTINGS = Path.home() / ".claude" / "settings.json"
 
 
 def comando(evento: str) -> str:
-    # pythonw: avoid spawning a console window on every event (tests verify stdout works).
-    pythonw = Path(sys.executable).with_name("pythonw.exe")
-    return f'"{pythonw.as_posix()}" "{(QUI / "hook.py").as_posix()}" {evento}'
+    if sys.platform == "win32":
+        # pythonw: avoid spawning a console window on every event (tests verify stdout works).
+        python = Path(sys.executable).with_name("pythonw.exe")
+    else:  # macOS: no console window to avoid, the same Python that runs this script
+        python = Path(sys.executable)
+    return f'"{python.as_posix()}" "{(QUI / "hook.py").as_posix()}" {evento}'
 
 
 def e_nostro(cmd: str) -> bool:
