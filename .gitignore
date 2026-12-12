@@ -5,3 +5,4 @@ spike-qt/
 build/
 dist/
 .impeccable/hook.cache.json
+.venv/
