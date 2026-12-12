@@ -10,7 +10,7 @@ A small always-on-top desktop mascot for Windows 11 (and macOS, see [macOS](#mac
 - **Discreet status bubble**: by default the status pill stays hidden and opens while the mouse is over the mascot or the bubble. The circular button on the corner of the mascot switches between discreet and always open. Permission requests and questions always appear immediately, in the same bubble. When no sessions are active (e.g. on startup), the pill displays «SharClaude» and «nessuna sessione attiva».
 - **Click the pill to focus**: clicking the status pill brings the active session's window (Windows Terminal, classic console, or VS Code) to the foreground, restoring it if minimized.
 - **Live scaling**: hold *Ctrl + mouse wheel* over the mascot to resize in 10% steps (`0.5` to `8`, default `2.25`); your scale is saved automatically without changing card/pill text size.
-- **System tray menu**: *Mascotte* (switch live between SharClaude, the built-in SVG skin, or pet packs in `Documents\mascotte-skins`), *Dimensione predefinita* (reset scale), and *Esci* (quit).
+- **System tray menu**: *Mascotte* (switch live between SharClaude, the other built-in skins, and your own pet packs in `Documents\mascotte-skins`), *Dimensione predefinita* (reset scale), and *Esci* (quit).
 
 ## Requirements & Running
 
@@ -84,13 +84,21 @@ Notes:
 
 ## Customizing Appearance
 
-The default mascot is **SharClaude**, a purple shark bundled as a Codex-compatible v1 sprite pack (`ui/skin/sharclaude.codex-pet.zip`): a 9-row `192×208` sprite grid rendered on `<canvas>` at 8 FPS per state (respects Windows *Reduce motion*). An alternative vector skin lives in `ui/skin/mascotte.svg` (animated via `ui/skin/skin.css` with expression groups `.espr-pronto`, `.espr-lavoro`, `.espr-attesa`, `.espr-finito`, `.espr-errore`).
+The default mascot is **SharClaude**, a purple shark bundled as a Codex-compatible v1 sprite pack (`ui/skin/sharclaude.codex-pet.zip`): a 9-row `192×208` sprite grid rendered on `<canvas>` at 8 FPS per state (respects Windows *Reduce motion*). Two more sprite packs are bundled in the same folder and listed in the tray menu: **SharClaude CyberDev** (`sharclaude-cyberdev.codex-pet.zip`) and **SharClaude Mecha** (`sharclaude-mecha.codex-pet.zip`). An alternative vector skin lives in `ui/skin/mascotte.svg` (animated via `ui/skin/skin.css` with expression groups `.espr-pronto`, `.espr-lavoro`, `.espr-attesa`, `.espr-finito`, `.espr-errore`).
+
+### Adding Your Own Skins
+
+1. In the tray icon menu, choose *Mascotte → Apri la cartella delle tue skin* (Open your skins folder). It opens `Documents\mascotte-skins` in your user folder (`~/Documents/mascotte-skins` on macOS), creating it if it does not exist.
+2. Put your `.codex-pet.zip` file there, or an extracted pet folder containing `pet.json`.
+3. Open the *Mascotte* menu again and pick it: no restart needed.
+
+Do not add your skins to `ui/skin`: that folder is part of the repository and holds only the bundled ones. If a pack of yours has the same file name as a bundled one, the menu shows yours.
 
 ### Codex Pet Packs (Sprite Sheets)
 
 The mascot is compatible with Codex pets: any Codex pet pack (`.codex-pet.zip` archive or extracted folder containing `pet.json`) works as is, in both sprite sheet formats, v1 (8 columns × 9 rows of `192×208` cells) and v2 (11 rows, `spriteVersionNumber: 2` in `pet.json`). Many pets depict third-party characters: keep them for personal use only (for example in `Documents\mascotte-skins`) and never commit them to the repository.
 
-- **Tray menu**: lists `.codex-pet.zip` files and extracted folders (with `pet.json`) found in `Documents\mascotte-skins`.
+- **Tray menu**: lists the bundled packs, then the `.codex-pet.zip` files and extracted folders (with `pet.json`) found in `Documents\mascotte-skins`.
 - **CLI**: `pythonw mascotte.pyw --pet <zip-or-folder>`, `--pet svg`, or `--pet sharclaude`.
 
 Your choice persists in `%LOCALAPPDATA%\SharClaude\aspetto.json`. State-to-row mapping in `pet.py`: ready → row 0 (idle), working → row 7, waiting → row 3 (wave), done → row 4 (jump, once), error → row 5 (once). Rows 9–10 in v2 (gaze directions) are unused.

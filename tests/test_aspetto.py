@@ -55,3 +55,14 @@ def test_pacchetti_include_cartelle_estratte_e_ordina(tmp_path):
     (beta / "pet.json").write_text("{}", encoding="utf-8")
     (tmp_path / "vuota").mkdir()
     assert [n for n, _ in aspetto.pacchetti(tmp_path)] == ["Alfa", "BetaPet", "zeta"]
+
+
+def test_menu_unisce_pacchetti_inclusi_e_dell_utente(tmp_path):
+    inclusi = [n for n, _ in aspetto.pacchetti_menu(tmp_path / "manca")]
+    assert inclusi == ["sharclaude-cyberdev", "sharclaude-mecha"]  # sharclaude ha già la sua voce nel menu
+
+    for f in ("alfa.codex-pet.zip", "sharclaude-mecha.codex-pet.zip"):
+        (tmp_path / f).write_bytes(b"")
+    pk = aspetto.pacchetti_menu(tmp_path)
+    assert [n for n, _ in pk] == ["sharclaude-cyberdev", "alfa", "sharclaude-mecha"]
+    assert dict(pk)["sharclaude-mecha"] == str((tmp_path / "sharclaude-mecha.codex-pet.zip").resolve())

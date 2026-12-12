@@ -28,7 +28,7 @@ pythonw mascotte.pyw
 
 Your selection is saved for future launches (`%LOCALAPPDATA%\SharClaude\aspetto.json`).
 
-The quickest way is the *Mascotte* submenu in the system tray icon, which lists SharClaude (default), the SVG skin, and any `.codex-pet.zip` archives or extracted pet folders (containing `pet.json`) in `Documents\mascotte-skins`. From the command line, pass a Codex pet archive or extracted folder:
+The quickest way is the *Mascotte* submenu in the system tray icon, which lists SharClaude (default), the SVG skin, the bundled CyberDev and Mecha packs, and any `.codex-pet.zip` archives or extracted pet folders (containing `pet.json`) in `Documents\mascotte-skins`. To add your own, choose *Apri la cartella delle tue skin* in the same submenu: it opens that folder, creating it if needed. From the command line, pass a Codex pet archive or extracted folder:
 
 ```powershell
 pythonw mascotte.pyw --pet "$env:USERPROFILE\Documents\mascotte-skins\name.codex-pet.zip"

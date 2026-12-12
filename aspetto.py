@@ -9,6 +9,7 @@ FILE_POSIZIONE = canale.CARTELLA / "posizione.json"
 FILE_ASPETTO = canale.CARTELLA / "aspetto.json"
 # shortcut: cartella fissa dei pacchetti pet; se serve altrove, renderla una preferenza.
 CARTELLA_PET = Path.home() / "Documents" / "mascotte-skins"
+CARTELLA_INCLUSI = Path(__file__).resolve().parent / "ui" / "skin"
 SCALA_PREDEFINITA = 2.25
 SCALA_MIN, SCALA_MAX = 0.5, 8.0
 PASSO_SCALA = 1.1  # un "tacca" della rotella = +-10%
@@ -71,6 +72,14 @@ def pacchetti(cartella: Path | None = None) -> list[tuple[str, str]]:
         elif p.is_dir() and (p / "pet.json").is_file():
             trovati.append((p.name, str(p.resolve())))
     return sorted(trovati, key=lambda item: item[0].lower())
+
+
+def pacchetti_menu(cartella: Path | None = None) -> list[tuple[str, str]]:
+    """Pacchetti inclusi nel progetto (tranne SharClaude, che nel menu ha la sua voce) e poi
+    quelli dell'utente; a parità di nome resta quello dell'utente."""
+    utente = pacchetti(cartella)
+    esclusi = {"sharclaude"} | {nome for nome, _ in utente}
+    return [p for p in pacchetti(CARTELLA_INCLUSI) if p[0] not in esclusi] + utente
 
 
 def preferenze(argv: list[str] | None = None) -> dict:

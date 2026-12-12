@@ -15,7 +15,7 @@ from ctypes import wintypes
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QPoint, Qt, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QAction, QColor, QCursor, QGuiApplication, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QAction, QColor, QCursor, QDesktopServices, QGuiApplication, QIcon, QPainter, QPixmap
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QVBoxLayout, QWidget
@@ -368,12 +368,18 @@ def main() -> None:
     menu.aboutToHide.connect(lambda: QTimer.singleShot(50, ponte._in_primo_piano))
     scelta = menu.addMenu("Mascotte")
 
+    def apri_cartella_pet() -> None:
+        aspetto.CARTELLA_PET.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(aspetto.CARTELLA_PET)))
+
     def riempi_scelta() -> None:  # rifatto a ogni apertura: vede i pacchetti aggiunti dopo
         scelta.clear()
-        for nome, percorso in [("SharClaude (predefinita)", ""), ("SVG", "svg")] + aspetto.pacchetti():
+        for nome, percorso in [("SharClaude (predefinita)", ""), ("SVG", "svg")] + aspetto.pacchetti_menu():
             a = scelta.addAction(nome, lambda p=percorso: ponte.scegli_pet(p))
             a.setCheckable(True)
             a.setChecked(percorso == ponte.pet)
+        scelta.addSeparator()
+        scelta.addAction("Apri la cartella delle tue skin", apri_cartella_pet)
 
     scelta.aboutToShow.connect(riempi_scelta)
     menu.addAction(QAction("Dimensione predefinita", menu, triggered=lambda: ponte.imposta_scala(aspetto.SCALA_PREDEFINITA)))
