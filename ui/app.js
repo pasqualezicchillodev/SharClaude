@@ -26,6 +26,43 @@ let ridotta = localStorage.getItem("bollaRidotta") !== "0";
 let sopra = false; // cursore su mascotte o bolla
 let lascia = null;
 
+// Micro-SFX: pool da 2 slot per suono così i clic rapidi non si tagliano a vicenda.
+let suoniAttivi = false; // resta disattivo finché ponte.aspetto() non carica le preferenze
+let inizializzato = false;
+let statoPrecedente = null;
+const SUONI_NOMI = [
+  "card_perm", "card_question", "allow", "deny", "option_select",
+  "focus_terminal", "done", "error", "toggle_pill", "resize_tick",
+];
+const suoniPool = new Map();
+for (const nome of SUONI_NOMI) {
+  try {
+    const slot = [0, 1].map(() => {
+      const a = new Audio(`suoni/${nome}.wav`);
+      a.volume = 0.72;
+      a.preload = "auto";
+      return a;
+    });
+    suoniPool.set(nome, { slot, indice: 0 });
+  } catch {
+    // Ambiente senza supporto Audio: ignora in silenzio.
+  }
+}
+
+function suona(nome) {
+  if (!suoniAttivi) return;
+  const voce = suoniPool.get(nome);
+  if (!voce) return;
+  const a = voce.slot[voce.indice];
+  voce.indice = (voce.indice + 1) % voce.slot.length;
+  try {
+    a.currentTime = 0;
+    a.play()?.catch?.(() => {});
+  } catch {
+    // Ignora errori di riproduzione.
+  }
+}
+
 function aggiorna(s) {
   if (s.seq <= ultimoSeq) return; // stato più vecchio di quello già mostrato
   ultimoSeq = s.seq;
@@ -65,6 +102,7 @@ function aggiorna(s) {
   const card = $("card");
   if (q) {
     if (q.id !== richiestaId) {
+      if (inizializzato) suona(q.domande ? "card_question" : "card_perm");
       richiestaId = q.id;
       mostrataAlle = performance.now();
       indice = 0;
@@ -98,6 +136,12 @@ function aggiorna(s) {
     clearTimeout(chiusura);
     chiusura = setTimeout(() => { card.hidden = true; mostraPill(); }, 170);
   }
+  if (inizializzato) {
+    if (r.stato === "finito" && statoPrecedente !== "finito") suona("done");
+    else if (r.stato === "errore" && statoPrecedente !== "errore") suona("error");
+  }
+  statoPrecedente = r.stato;
+  inizializzato = true;
   mostraPill();
 }
 
@@ -128,6 +172,7 @@ $("riga").addEventListener("mouseleave", () => {
 });
 
 $("riduci").addEventListener("click", () => {
+  suona("toggle_pill");
   ridotta = !ridotta;
   localStorage.setItem("bollaRidotta", ridotta ? "1" : "0");
   mostraPill();
@@ -138,7 +183,10 @@ $("riduci").addEventListener("click", () => {
 const conGuardia = (fn) => () => {
   if (richiestaId !== null && performance.now() - mostrataAlle >= GUARDIA_MS) fn();
 };
-const decidi = (scelta) => conGuardia(() => ponte.decidi(richiestaId, scelta));
+const decidi = (scelta, suono) => conGuardia(() => {
+  if (suono) suona(suono);
+  ponte.decidi(richiestaId, scelta);
+});
 
 // Si ricostruisce solo se cambia la chiave: aggiorna() gira a ogni evento e rifare i pulsanti
 // tra mousedown e mouseup farebbe perdere il clic (come in Coucou).
@@ -154,7 +202,7 @@ function mostraDomanda() {
     b.className = classe;
     b.textContent = testo;
     // Dopo l'ultima risposta la richiesta è già partita: i clic non fanno più nulla.
-    b.addEventListener("click", conGuardia(() => { if (indice < n) fn(); }));
+    b.addEventListener("click", conGuardia(() => { if (indice < n) { suona("option_select"); fn(); } }));
     return b;
   };
   const bottoni = d.options.map((o, k) => {
@@ -215,19 +263,28 @@ function inviaRettangoli() {
 }
 setInterval(inviaRettangoli, 200);
 
-$("consenti").addEventListener("click", decidi("allow"));
-$("terminale").addEventListener("click", decidi("terminale"));
+$("consenti").addEventListener("click", decidi("allow", "allow"));
+$("terminale").addEventListener("click", decidi("terminale", "focus_terminal"));
 $("fatto").addEventListener("click", conGuardia(() => {
   const d = domande?.[indice]; // dopo l'ultima risposta non c'è più: nessun secondo invio
-  if (d?.multiSelect && scelte.length) rispondi(d, d.options.filter((_, k) => scelte.includes(k)).map((o) => o.label));
+  if (d?.multiSelect && scelte.length) {
+    suona("option_select");
+    rispondi(d, d.options.filter((_, k) => scelte.includes(k)).map((o) => o.label));
+  }
 }));
-$("pill").addEventListener("click", () => { if (sessionePill) ponte?.attiva(sessionePill); });
+$("pill").addEventListener("click", () => {
+  if (sessionePill) {
+    suona("focus_terminal");
+    ponte?.attiva(sessionePill);
+  }
+});
 $("mascotte").addEventListener("mousedown", (e) => {
   if (e.button === 0) ponte?.trascina();
 });
 
 // Ctrl + rotella sulla mascotte: cambia la scala dal vivo (Python la limita e la salva).
 let rotella = 0;
+let ultimoTickResize = 0;
 $("mascotte").addEventListener("wheel", (e) => {
   if (!e.ctrlKey) return;
   e.preventDefault();
@@ -235,9 +292,14 @@ $("mascotte").addEventListener("wheel", (e) => {
   const passi = Math.trunc(rotella / 90);
   if (!passi) return;
   rotella -= passi * 90;
+  const ora = performance.now();
+  if (ora - ultimoTickResize >= 45) {
+    ultimoTickResize = ora;
+    suona("resize_tick");
+  }
   ponte?.ruota(passi); // Python limita, salva e rimanda la scala con applicaScala()
 }, { passive: false });
-$("nega").addEventListener("click", decidi("deny"));
+$("nega").addEventListener("click", decidi("deny", "deny"));
 
 // Aspetto "a sprite" (pacchetto pet di Codex, vedi pet.py): una riga della griglia per
 // stato, i fotogrammi scorrono da sinistra. Le righe che non ripetono si fermano sull'ultimo.
@@ -302,6 +364,7 @@ new QWebChannel(qt.webChannelTransport, (canale) => {
   ponte.aspetto((json) => {
     const a = JSON.parse(json);
     scalaUtente = a.scala;
+    suoniAttivi = a.suoni !== false;
     sprite = a.sprite;
     if (sprite) avviaSprite();
     else if (a.svg) $("mascotte").innerHTML = a.svg;

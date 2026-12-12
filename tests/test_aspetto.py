@@ -20,7 +20,7 @@ def test_dentro_i_rettangoli():
 def test_preferenze_salvate_e_riletture(tmp_path, monkeypatch):
     monkeypatch.setattr(aspetto, "FILE_ASPETTO", tmp_path / "aspetto.json")
     monkeypatch.setattr(aspetto.canale, "CARTELLA", tmp_path)
-    assert aspetto.preferenze([]) == {"pet": "", "scala": 2.25}
+    assert aspetto.preferenze([]) == {"pet": "", "scala": 2.25, "suoni": True}
     assert aspetto.preferenze(["--scala", "20"])["scala"] == 8.0
     aspetto.salva_scala(2.2)  # salvata dalla rotella: non perde le altre chiavi
     assert aspetto.preferenze([])["scala"] == 2.2
@@ -41,9 +41,23 @@ def test_pacchetti_e_scelta_salvata(tmp_path, monkeypatch):
 
     aspetto.salva_scala(2.0)
     aspetto.salva_pet(pk[1][1])
-    assert aspetto.preferenze([]) == {"pet": pk[1][1], "scala": 2.0}
+    assert aspetto.preferenze([]) == {"pet": pk[1][1], "scala": 2.0, "suoni": True}
     aspetto.salva_pet("")
     assert aspetto.preferenze([])["pet"] == ""
+
+
+def test_preferenze_suoni_salvate_e_fallback(tmp_path, monkeypatch):
+    monkeypatch.setattr(aspetto, "FILE_ASPETTO", tmp_path / "aspetto.json")
+    monkeypatch.setattr(aspetto.canale, "CARTELLA", tmp_path)
+    aspetto.salva_pet("svg")
+    aspetto.salva_scala(1.8)
+    aspetto.salva_suoni(False)
+    assert aspetto.preferenze([]) == {"pet": "svg", "scala": 1.8, "suoni": False}
+    aspetto.salva_suoni(True)
+    assert aspetto.preferenze([]) == {"pet": "svg", "scala": 1.8, "suoni": True}
+    for valore_non_valido in ("si", 123):
+        (tmp_path / "aspetto.json").write_text(json.dumps({"pet": "svg", "scala": 1.8, "suoni": valore_non_valido}))
+        assert aspetto.preferenze([])["suoni"] is True
 
 
 def test_pacchetti_include_cartelle_estratte_e_ordina(tmp_path):

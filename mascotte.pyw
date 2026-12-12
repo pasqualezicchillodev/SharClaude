@@ -17,6 +17,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QPoint, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QAction, QColor, QCursor, QDesktopServices, QGuiApplication, QIcon, QPainter, QPixmap
 from PySide6.QtWebChannel import QWebChannel
+from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QVBoxLayout, QWidget
 
@@ -62,7 +63,7 @@ class Ponte(QObject):
     def __init__(self, server: Server, finestra: QWidget, vista: QWebEngineView, pref: dict):
         super().__init__()
         self.server, self.finestra, self.vista = server, finestra, vista
-        self.pet, self.scala = pref["pet"], pref["scala"]
+        self.pet, self.scala, self.suoni = pref["pet"], pref["scala"], pref["suoni"]
         self.rett: list = []  # rettangoli cliccabili, in pixel CSS della finestra
         self.angolo = self._angolo_iniziale()  # angolo in basso a destra, in pixel logici: resta fermo
         self.trascino = None  # (cursore, rettangolo di partenza) mentre si trascina
@@ -150,7 +151,7 @@ class Ponte(QObject):
                         svg = (QUI / "ui" / "skin" / "mascotte.svg").read_text(encoding="utf-8")
                     except OSError:
                         pass
-        return json.dumps({"scala": self.scala, "sprite": sprite, "svg": svg})
+        return json.dumps({"scala": self.scala, "sprite": sprite, "svg": svg, "suoni": self.suoni})
 
     @Slot(result=str)
     def stato(self) -> str:
@@ -191,6 +192,11 @@ class Ponte(QObject):
             self.scala = scala
             aspetto.salva_scala(scala)
             self.vista.page().runJavaScript(f"scalaUtente = {scala}; applicaScala();")
+
+    def imposta_suoni(self, attivi: bool) -> None:
+        self.suoni = bool(attivi)
+        aspetto.salva_suoni(self.suoni)
+        self.vista.page().runJavaScript(f"suoniAttivi = {'true' if self.suoni else 'false'};")
 
     def scegli_pet(self, percorso: str) -> None:
         """Menu della tray: cambia mascotte al volo. La pagina ricaricata chiede di nuovo
@@ -342,6 +348,7 @@ def main() -> None:
     lay = QVBoxLayout(win)
     lay.setContentsMargins(0, 0, 0, 0)
     vista = QWebEngineView()
+    vista.settings().setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture, False)
     vista.setAttribute(Qt.WA_TranslucentBackground)
     vista.page().setBackgroundColor(Qt.transparent)
     vista.setContextMenuPolicy(Qt.NoContextMenu)
@@ -383,6 +390,11 @@ def main() -> None:
 
     scelta.aboutToShow.connect(riempi_scelta)
     menu.addAction(QAction("Dimensione predefinita", menu, triggered=lambda: ponte.imposta_scala(aspetto.SCALA_PREDEFINITA)))
+    azione_suoni = QAction("Suoni", menu)
+    azione_suoni.setCheckable(True)
+    azione_suoni.setChecked(ponte.suoni)
+    azione_suoni.toggled.connect(ponte.imposta_suoni)
+    menu.addAction(azione_suoni)
     menu.addAction(QAction("Esci", menu, triggered=app.quit))
     tray.setContextMenu(menu)
     tray.show()

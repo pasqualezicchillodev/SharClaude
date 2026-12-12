@@ -11,6 +11,7 @@ FILE_ASPETTO = canale.CARTELLA / "aspetto.json"
 CARTELLA_PET = Path.home() / "Documents" / "mascotte-skins"
 CARTELLA_INCLUSI = Path(__file__).resolve().parent / "ui" / "skin"
 SCALA_PREDEFINITA = 2.25
+SUONI_PREDEFINITI = True
 SCALA_MIN, SCALA_MAX = 0.5, 8.0
 PASSO_SCALA = 1.1  # un "tacca" della rotella = +-10%
 
@@ -55,6 +56,14 @@ def salva_pet(percorso: str) -> None:
     pacchetto pet) senza toccare le altre chiavi."""
     try:
         _scrivi({**_leggi(), "pet": percorso})
+    except OSError:
+        pass
+
+
+def salva_suoni(attivi: bool) -> None:
+    """Salva la preferenza audio in aspetto.json senza toccare le altre chiavi."""
+    try:
+        _scrivi({**_leggi(), "suoni": bool(attivi)})
     except OSError:
         pass
 
@@ -106,4 +115,5 @@ def preferenze(argv: list[str] | None = None) -> dict:
         scala = limita_scala(float(pref.get("scala", SCALA_PREDEFINITA)))
     except (TypeError, ValueError):
         scala = SCALA_PREDEFINITA
-    return {"pet": str(pref.get("pet") or ""), "scala": scala}
+    suoni = pref["suoni"] if isinstance(pref.get("suoni"), bool) else SUONI_PREDEFINITI
+    return {"pet": str(pref.get("pet") or ""), "scala": scala, "suoni": suoni}
