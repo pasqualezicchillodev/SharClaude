@@ -1,9 +1,16 @@
-"""Ricerca della finestra di una sessione (finestre.py)."""
+"""Ricerca della finestra di una sessione su Windows (finestre_win.py, importato come finestre)."""
 import ctypes
 import os
-from ctypes import wintypes
+import sys
 
-import finestre
+import pytest
+
+if sys.platform != "win32":
+    pytest.skip("solo Windows (macOS: test_finestre_mac.py)", allow_module_level=True)
+
+from ctypes import wintypes  # noqa: E402
+
+import finestre  # noqa: E402
 
 
 def test_antenati_partono_dal_processo():

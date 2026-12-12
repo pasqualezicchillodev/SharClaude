@@ -1,4 +1,5 @@
-"""Finestra che ospita una sessione di Claude Code (Windows Terminal, console o VS Code).
+"""Windows: finestra che ospita una sessione di Claude Code (Windows Terminal, console o
+VS Code). Si importa come `finestre` (vedi finestre.py).
 
 Il server la cerca appena arriva un evento, mentre l'hook è ancora vivo: dal processo
 all'altro capo della pipe risale i genitori fino al primo che ha una finestra visibile.
