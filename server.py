@@ -7,7 +7,6 @@ import itertools
 import json
 import threading
 import time
-from multiprocessing.connection import Listener
 
 import canale
 import finestre
@@ -30,8 +29,8 @@ class Server:
         self._lock = threading.Lock()
         self._id = itertools.count(1)
         self._seq = itertools.count(1)
-        # Solleva PermissionError se un'altra istanza tiene già la pipe: una sola mascotte.
-        self._listener = Listener(canale.PIPE, family="AF_PIPE", authkey=canale.chiave_o_nuova())
+        # Solleva PermissionError se un'altra istanza tiene già il canale: una sola mascotte.
+        self._listener = canale.ascolta()
 
     def avvia(self) -> "Server":
         threading.Thread(target=self._accetta, daemon=True).start()

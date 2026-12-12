@@ -1,7 +1,7 @@
 """Relay che Claude Code lancia a ogni evento di hook.
 
-Legge il JSON dell'hook da stdin, lo passa all'app della mascotte sulla named pipe
-(canale.py) e, solo per PermissionRequest, aspetta il clic su Consenti o Nega o le
+Legge il JSON dell'hook da stdin, lo passa all'app della mascotte sul canale locale
+(canale.py: named pipe su Windows, socket Unix su macOS) e, solo per PermissionRequest, aspetta il clic su Consenti o Nega o le
 risposte alle domande di AskUserQuestion.
 
 Regola ferrea: non bloccare mai l'agente.
@@ -162,7 +162,7 @@ def parla(dati: dict, attende: bool) -> str | None:
     from multiprocessing.connection import Client
 
     try:
-        conn = Client(canale.PIPE, family="AF_PIPE", authkey=canale.leggi_chiave())
+        conn = Client(canale.PIPE, family=canale.FAMIGLIA, authkey=canale.leggi_chiave())
     except Exception:  # pipe assente, chiave assente o sbagliata: l'app non c'è
         return None
     with conn:
@@ -198,6 +198,17 @@ class Genitore:
         return bool(self._h) and self._k.WaitForSingleObject(self._h, 0) == 0
 
 
+class GenitorePosix:
+    """Come Genitore, su macOS: un processo rimasto orfano viene adottato da launchd
+    (pid 1), quindi il suo genitore cambia."""
+
+    def __init__(self):
+        self._pid = os.getppid()
+
+    def andato(self) -> bool:
+        return os.getppid() != self._pid
+
+
 def _diario(dati: dict | None) -> None:
     """Diagnosi: se esiste il file-segnale CARTELLA/diario-eventi, ci aggiunge una riga per
     evento (solo nomi e identificativi, niente contenuti). Ogni errore si ignora."""
@@ -222,7 +233,7 @@ def main() -> None:
         lavoro = threading.Thread(target=lambda: esito.append(parla(dati, attende)), daemon=True)
         lavoro.start()
         scadenza = time.monotonic() + (TEMPO_DECISIONE if attende else TEMPO_EVENTO)
-        genitore = Genitore() if attende and sys.platform == "win32" else None
+        genitore = (Genitore() if sys.platform == "win32" else GenitorePosix()) if attende else None
         while lavoro.is_alive() and time.monotonic() < scadenza:
             lavoro.join(0.1)
             if genitore and genitore.andato():

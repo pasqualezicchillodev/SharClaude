@@ -12,7 +12,10 @@ import pytest
 from server import Server
 
 HOOK = str(Path(__file__).resolve().parent.parent / "hook.py")
+WINDOWS = sys.platform == "win32"
 PYTHONW = str(Path(sys.executable).with_name("pythonw.exe"))
+# Un canale su cui non ascolta nessuno: l'app è chiusa.
+NESSUNO = r"\\.\pipe\mascotte-nessuno" if WINDOWS else os.path.join(os.environ["MASCOTTE_DIR"], "nessuno.sock")
 PERMESSO = {
     "session_id": "s1",
     "cwd": r"C:\progetti\alfa",
@@ -73,12 +76,12 @@ def clicca_quando_arriva(server, scelta):
 
 
 def test_app_chiusa_esce_subito_senza_decisione():
-    codice, out, durata = lancia(PERMESSO, env={"MASCOTTE_PIPE": r"\\.\pipe\mascotte-nessuno"})
+    codice, out, durata = lancia(PERMESSO, env={"MASCOTTE_PIPE": NESSUNO})
     assert (codice, out) == (0, "")
     assert durata < 1.5, durata
 
 
-@pytest.mark.parametrize("exe", [sys.executable, PYTHONW])
+@pytest.mark.parametrize("exe", [sys.executable, PYTHONW] if WINDOWS else [sys.executable])
 def test_consenti(server, exe):
     clicca_quando_arriva(server, "allow")
     codice, out, _ = lancia(PERMESSO, exe=exe)
@@ -137,7 +140,7 @@ def test_la_finestra_si_cerca_dal_processo_dell_hook(server, monkeypatch):
     import finestre
     cercati = []
     monkeypatch.setattr(finestre, "finestra_di", lambda pid: cercati.append(pid) or 4242)
-    monkeypatch.setattr(finestre.u32, "IsWindow", lambda h: 1)  # 4242 è finta: falla passare per vera
+    monkeypatch.setattr(finestre, "esiste", lambda h: bool(h))  # 4242 è finta: falla passare per vera
     base = {"session_id": "s3", "cwd": r"C:\progetti\gamma"}
     p = lancia({**base, "hook_event_name": "SessionStart"}, attendi=False)
     p.wait(timeout=10)
@@ -165,7 +168,7 @@ def test_una_finestra_chiusa_si_cerca_di_nuovo(server, monkeypatch):
     base = {"session_id": "s5", "cwd": "C:/x"}
     lancia({**base, "hook_event_name": "SessionStart"})
     assert aspetta(lambda: server.finestra("s5") == 4243)
-    monkeypatch.setattr(finestre.u32, "IsWindow", lambda h: 0)  # il terminale è stato chiuso
+    monkeypatch.setattr(finestre, "esiste", lambda h: False)  # il terminale è stato chiuso
     lancia({**base, "hook_event_name": "PreToolUse", "tool_name": "Read"})
     assert aspetta(lambda: len(cercati) == 2)
     lancia({**base, "hook_event_name": "SessionEnd"})
@@ -174,11 +177,11 @@ def test_una_finestra_chiusa_si_cerca_di_nuovo(server, monkeypatch):
 def test_finestra_chiusa_e_non_ritrovata_azzera_handle(server, monkeypatch):
     import finestre
     monkeypatch.setattr(finestre, "finestra_di", lambda pid: 4244)
-    monkeypatch.setattr(finestre.u32, "IsWindow", lambda h: 1)
+    monkeypatch.setattr(finestre, "esiste", lambda h: bool(h))
     base = {"session_id": "s6", "cwd": "C:/x"}
     lancia({**base, "hook_event_name": "SessionStart"})
     assert aspetta(lambda: server.finestra("s6") == 4244)
-    monkeypatch.setattr(finestre.u32, "IsWindow", lambda h: 0)
+    monkeypatch.setattr(finestre, "esiste", lambda h: False)
     monkeypatch.setattr(finestre, "finestra_di", lambda pid: 0)
     lancia({**base, "hook_event_name": "PreToolUse", "tool_name": "Read"})
     assert aspetta(lambda: server.finestra("s6") == 0)
@@ -273,8 +276,11 @@ def test_hook_nuovo_con_la_mascotte_vecchia_va_al_terminale(tmp_path):
     # la connessione. L'hook nuovo deve uscire subito, senza decisione.
     import canale
     from multiprocessing.connection import Listener
-    pipe = rf"\\.\pipe\sharclaude-vecchia-{os.getpid()}"
-    ascolta = Listener(pipe, family="AF_PIPE", authkey=canale.chiave_o_nuova())
+    if WINDOWS:
+        pipe = rf"\\.\pipe\sharclaude-vecchia-{os.getpid()}"
+    else:
+        pipe = os.path.join(os.environ["MASCOTTE_DIR"], "vecchia.sock")  # tmp_path può superare i 104 caratteri
+    ascolta = Listener(pipe, family=canale.FAMIGLIA, authkey=canale.chiave_o_nuova())
 
     def vecchio_server():
         with ascolta.accept() as conn:
