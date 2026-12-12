@@ -3,7 +3,7 @@
 Si vedono solo la mascotte e, quando servono, la pill e la card del permesso: i clic nelle
 zone vuote passano ai programmi sotto. Trascinala tenendo premuta la mascotte.
 
-Doppio clic su questo file, oppure: pythonw mascotte.pyw
+Doppio clic su questo file, oppure: pythonw mascotte.pyw (su macOS: python mascotte.pyw)
 """
 import ctypes
 import json
@@ -14,8 +14,8 @@ import zipfile
 from ctypes import wintypes
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QObject, QPoint, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QAction, QColor, QCursor, QGuiApplication, QIcon, QPainter, QPixmap
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QVBoxLayout, QWidget
@@ -31,22 +31,27 @@ PET_PREDEFINITO = QUI / "ui" / "skin" / "sharclaude.codex-pet.zip"
 LATO = 72  # misura iniziale; poi la finestra prende la misura del contenuto (app.js)
 POLLING_MS = 80  # ogni quanto si controlla se il cursore è sopra qualcosa di cliccabile
 
-if sys.stderr is None:  # con pythonw non c'è console: gli errori vanno in un log
+# Con pythonw non c'è console (su macOS: avviata in background): gli errori vanno in un log.
+if sys.stderr is None or (sys.platform != "win32" and not sys.stderr.isatty()):
     canale.CARTELLA.mkdir(parents=True, exist_ok=True)
     sys.stdout = sys.stderr = open(canale.CARTELLA / "mascotte.log", "a", encoding="utf-8", buffering=1)
 
-u32 = ctypes.windll.user32
-u32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
-u32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
-u32.SetWindowLongPtrW.restype = ctypes.c_ssize_t
-u32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
-u32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
-u32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
-u32.GetDpiForWindow.argtypes = [wintypes.HWND]
-u32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
-GWL_EXSTYLE, WS_EX_TRANSPARENT = -20, 0x20
-HWND_TOPMOST = wintypes.HWND(-1)
-SWP_NOSIZE, SWP_NOACTIVATE = 0x0001, 0x0010
+WINDOWS = sys.platform == "win32"
+if WINDOWS:
+    u32 = ctypes.windll.user32
+    u32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+    u32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
+    u32.SetWindowLongPtrW.restype = ctypes.c_ssize_t
+    u32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+    u32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+    u32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    u32.GetDpiForWindow.argtypes = [wintypes.HWND]
+    u32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+    GWL_EXSTYLE, WS_EX_TRANSPARENT = -20, 0x20
+    HWND_TOPMOST = wintypes.HWND(-1)
+    SWP_NOSIZE, SWP_NOACTIVATE = 0x0001, 0x0010
+else:
+    import mascotte_mac
 
 
 class Ponte(QObject):
@@ -234,6 +239,72 @@ class Ponte(QObject):
         self.vista.page().runJavaScript(f"aggiorna({json.dumps(self.server.stato_ui())})")
 
 
+class PonteMac(Ponte):
+    """macOS: le stesse funzioni della finestra con Qt e AppKit (mascotte_mac.py) al posto
+    di user32. Le coordinate di Qt sono già in punti logici, come i pixel CSS di app.js."""
+
+    def dpr(self) -> float:
+        return 1.0
+
+    def _angolo_iniziale(self) -> tuple[int, int]:
+        """Angolo in basso a destra: quello salvato, se cade su uno schermo."""
+        try:
+            destra, basso = json.loads(aspetto.FILE_POSIZIONE.read_text())
+            if QGuiApplication.screenAt(QPoint(int(destra) - 1, int(basso) - 1)):
+                return int(destra), int(basso)
+        except (OSError, ValueError, TypeError):
+            pass
+        g = QApplication.primaryScreen().availableGeometry()  # senza barra dei menu e Dock
+        return g.right() + 1 - 24, g.bottom() + 1 - 24
+
+    def _in_primo_piano(self, aggiorna_stile: bool = False) -> None:
+        # Il livello di una NSWindow non decade come HWND_TOPMOST su Windows 11: basta
+        # rimetterlo quando Qt potrebbe averlo cambiato (avvio, menu, clic sulla pill).
+        mascotte_mac.sopra_a_tutto(self.finestra)
+
+    def _imposta_passante(self, passante: bool) -> None:
+        if passante == self.passante:
+            return
+        self.passante = passante
+        mascotte_mac.imposta_passante(self.finestra, passante)
+
+    def _sonda(self) -> None:
+        """Click-through: la finestra è cliccabile solo con il cursore su mascotte, pill o card."""
+        if self.trascino or not self.rett:
+            return
+        p, g = QCursor.pos(), self.finestra.geometry()
+        self._imposta_passante(not aspetto.dentro(self.rett, p.x() - g.x(), p.y() - g.y()))
+
+    @Slot(int, int)
+    def dimensione(self, larghezza: int, altezza: int) -> None:
+        # Ancorata in basso a destra: la mascotte resta ferma, la card cresce sopra.
+        destra, basso = self.angolo
+        self.finestra.setGeometry(destra - larghezza, basso - altezza, larghezza, altezza)
+
+    @Slot()
+    def trascina(self) -> None:
+        """Mousedown sulla mascotte: la finestra segue il cursore finché il tasto sinistro
+        resta premuto. Se il tasto è già rilasciato (clic rapido) non parte."""
+        if self.trascino or not mascotte_mac.tasto_sinistro_premuto():
+            return
+        self.trascino = (QCursor.pos(), self.finestra.pos())
+        self.timer_drag.start(8)
+
+    def _muovi(self) -> None:
+        p0, w0 = self.trascino
+        if not mascotte_mac.tasto_sinistro_premuto():
+            self.timer_drag.stop()
+            self.trascino = None
+            g = self.finestra.geometry()
+            self.angolo = (g.x() + g.width(), g.y() + g.height())
+            try:
+                aspetto.FILE_POSIZIONE.write_text(json.dumps(self.angolo))
+            except OSError:
+                pass
+            return
+        self.finestra.move(w0 + QCursor.pos() - p0)
+
+
 def icona() -> QIcon:
     pm = QPixmap(64, 64)
     pm.fill(Qt.transparent)
@@ -254,14 +325,20 @@ def main() -> None:
         server = Server()
     except PermissionError:
         return  # la mascotte è già aperta
+    prima = None if WINDOWS else mascotte_mac.app_davanti()
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)  # la finestra Tool non ha voce nella barra: si esce dalla tray
+    if not WINDOWS:
+        mascotte_mac.prepara_app()
+        mascotte_mac.restituisci_il_fuoco(app, prima)
 
     win = QWidget()
     win.setWindowTitle("SharClaude")
     win.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus)
     win.setAttribute(Qt.WA_TranslucentBackground)
     win.setAttribute(Qt.WA_ShowWithoutActivating)
+    if not WINDOWS:
+        win.setAttribute(Qt.WA_MacAlwaysShowToolWindow)  # il pannello resta con l'app inattiva
     lay = QVBoxLayout(win)
     lay.setContentsMargins(0, 0, 0, 0)
     vista = QWebEngineView()
@@ -270,7 +347,7 @@ def main() -> None:
     vista.setContextMenuPolicy(Qt.NoContextMenu)
     lay.addWidget(vista)
 
-    ponte = Ponte(server, win, vista, aspetto.preferenze())
+    ponte = (Ponte if WINDOWS else PonteMac)(server, win, vista, aspetto.preferenze())
     canale_web = QWebChannel()
     canale_web.registerObject("ponte", ponte)
     vista.page().setWebChannel(canale_web)
