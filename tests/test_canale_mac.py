@@ -71,6 +71,12 @@ def test_genitore_posix_si_accorge_dell_adozione(monkeypatch):
     assert g.andato() is True
 
 
+def test_genitore_posix_gia_orfano_all_avvio(monkeypatch):
+    # Il genitore è morto prima ancora che l'hook guardasse: il pid salvato sarebbe già 1.
+    monkeypatch.setattr(hook.os, "getppid", lambda: 1)
+    assert hook.GenitorePosix().andato() is True
+
+
 def test_hook_orfano_esce_e_la_card_sparisce(cartella):
     # Claude Code può uccidere la shell intermedia: l'hook, adottato da launchd, esce subito.
     from server import Server
@@ -97,4 +103,6 @@ def test_hook_orfano_esce_e_la_card_sparisce(cartella):
             time.sleep(0.05)
         assert server.stato_ui()["richiesta"] is None
     finally:
-        server._listener.close()
+        # Il listener non si chiude: _accetta girerebbe a vuoto su un socket chiuso. La
+        # cartella di prova è solo di questo test.
+        pass

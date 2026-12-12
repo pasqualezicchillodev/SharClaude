@@ -125,9 +125,27 @@ def test_se_l_attivazione_e_ignorata_riprova_con_open(monkeypatch):
     monkeypatch.setattr(finestre, "ATTESA_ATTIVAZIONE", 0)
     monkeypatch.setattr(finestre, "esiste", lambda pid: True)
     monkeypatch.setattr(finestre.subprocess, "run", lambda cmd, **kw: lanciati.append(cmd))
+    monkeypatch.setattr(finestre, "_ha_finestre", lambda pid: True)
     monkeypatch.setattr(finestre, "_davanti", lambda pid: True)
     finestre._riprova_con_open(123, "/Applications/Terminale.app")
     assert lanciati == []  # già davanti: niente secondo tentativo
     monkeypatch.setattr(finestre, "_davanti", lambda pid: False)
     finestre._riprova_con_open(123, "/Applications/Terminale.app")
     assert lanciati == [["open", "-a", "/Applications/Terminale.app"]]
+
+
+def test_niente_open_se_l_app_non_ha_finestre(monkeypatch):
+    # `open -a` su un Terminale senza finestre ne aprirebbe una nuova con una shell nuova.
+    lanciati = []
+    monkeypatch.setattr(finestre, "ATTESA_ATTIVAZIONE", 0)
+    monkeypatch.setattr(finestre, "esiste", lambda pid: True)
+    monkeypatch.setattr(finestre, "_davanti", lambda pid: False)
+    monkeypatch.setattr(finestre, "_ha_finestre", lambda pid: False)
+    monkeypatch.setattr(finestre.subprocess, "run", lambda cmd, **kw: lanciati.append(cmd))
+    finestre._riprova_con_open(123, "/Applications/Terminale.app")
+    assert lanciati == []
+
+
+def test_ha_finestre():
+    assert finestre._ha_finestre(os.getpid()) is False  # pytest non ha finestre
+    assert finestre._ha_finestre(0) is False

@@ -206,7 +206,8 @@ class GenitorePosix:
         self._pid = os.getppid()
 
     def andato(self) -> bool:
-        return os.getppid() != self._pid
+        # == 1: il genitore era già morto prima che lo guardassimo.
+        return os.getppid() != self._pid or self._pid == 1
 
 
 def _diario(dati: dict | None) -> None:

@@ -16,8 +16,9 @@ import time
 
 try:
     import AppKit
+    import Quartz
 except ImportError:  # senza pyobjc il canale funziona lo stesso, solo senza la pill che attiva
-    AppKit = None
+    AppKit = Quartz = None
 
 _libc = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
 PROC_PIDT_SHORTBSDINFO = 13  # anche per i processi di root (login), a differenza di PROC_PIDTBSDINFO
@@ -136,11 +137,22 @@ def _davanti(pid: int) -> bool:
     return davanti is not None and davanti.processIdentifier() == pid
 
 
+def _ha_finestre(pid: int) -> bool:
+    """L'app ha almeno una finestra normale (anche ridotta nel Dock o su un'altra scrivania)?
+    Il proprietario di una finestra si legge senza permessi di registrazione schermo."""
+    if not pid or Quartz is None:
+        return False
+    elenco = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionAll, Quartz.kCGNullWindowID) or []
+    return any(f.get("kCGWindowOwnerPID") == pid and f.get("kCGWindowLayer") == 0 for f in elenco)
+
+
 def _riprova_con_open(pid: int, percorso: str) -> None:
     """Se macOS ha ignorato la richiesta di attivazione (l'attivazione cooperativa di
-    macOS 14+ può negarla a un'app che non è davanti), `open` passa da Launch Services."""
+    macOS 14+ può negarla a un'app che non è davanti), `open` passa da Launch Services.
+    Non se l'app non ha finestre: `open` la "riaprirebbe", e il Terminale aprirebbe una
+    finestra nuova con un'altra shell."""
     time.sleep(ATTESA_ATTIVAZIONE)
-    if not _davanti(pid) and esiste(pid):
+    if not _davanti(pid) and esiste(pid) and _ha_finestre(pid):
         subprocess.run(["open", "-a", percorso], capture_output=True, timeout=5)
 
 
