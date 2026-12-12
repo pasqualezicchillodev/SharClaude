@@ -50,13 +50,14 @@ python3 -m venv .venv
 .venv/bin/python mascotte.pyw &
 ```
 
-`requirements.txt` adds `pyobjc-framework-Cocoa` on macOS only. `install-hooks.sh` / `uninstall-hooks.sh` edit `~/.claude/settings.json` exactly like the PowerShell scripts (same backup, same 12 hooks); the hook command uses the project's `.venv` Python if there is one, otherwise `python3` (override with `PYTHON=...`). If you move the folder or recreate the virtual environment, run `./install-hooks.sh` again.
+`requirements.txt` adds `pyobjc-framework-Cocoa` and `pyobjc-framework-Quartz` on macOS only. `install-hooks.sh` / `uninstall-hooks.sh` edit `~/.claude/settings.json` exactly like the PowerShell scripts (same backup, same 12 hooks); the hook command uses the project's `.venv` Python if there is one, otherwise `python3` (override with `PYTHON=...`). If you move the folder or recreate the virtual environment, run `./install-hooks.sh` again.
 
 What differs from Windows:
 
 - **Window**: a non-activating panel at status-window level, on every Space and above full-screen apps; no Dock icon and no Cmd+Tab entry. The tray menu becomes an icon in the menu bar. Clicking the card never takes keyboard focus from the terminal. Click-through uses `NSWindow.ignoresMouseEvents`, toggled with the same 80 ms polling.
 - **Channel**: a Unix socket in `~/Library/Application Support/SharClaude` (folder `0700`, key and socket `0600`) instead of the named pipe. A file lock keeps a single instance and lets a new start replace the socket left behind by a crash.
-- **Click the pill**: brings the session's **app** to the front (Terminal, iTerm2, VS Code, Ghostty, WezTerm, Warp…), not a specific window or tab. The app is found by walking up from the hook's process (PID from the socket, `LOCAL_PEERPID`) to the first app with a Dock icon; iTerm2 sessions are recognised from its `iTermServer` process. If macOS ignores the activation request, it retries with `open -a`.
+- **Click the pill**: brings the session's **app** to the front (Terminal, iTerm2, VS Code, Ghostty, WezTerm, Warp…), not a specific window or tab. The app is found by walking up from the hook's process (PID from the socket, `LOCAL_PEERPID`) to the first app with a Dock icon; iTerm2 sessions are recognised from its `iTermServer` process. If macOS ignores the activation request, it retries with `open -a`, but only while the app still has a window (otherwise `open` would make Terminal open a new one).
+- **Answering in the terminal**: Claude Code leaves the hook running when you answer a request in the terminal, so the server closes the card itself when the same session reports the tool's result (`PostToolUse`), the end of the turn (`Stop`), a new prompt or `SessionEnd`. On Windows the card still closes when Claude Code ends the hook, as before.
 - **Data and logs**: `~/Library/Application Support/SharClaude` (`aspetto.json`, `posizione.json`, `chiave`; `mascotte.log` when started without a terminal). Pet packs: `~/Documents/mascotte-skins`.
 
 macOS limitations:

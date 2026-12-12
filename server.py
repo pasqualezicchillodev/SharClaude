@@ -5,6 +5,7 @@ e i test lo usano da solo, senza finestra.
 """
 import itertools
 import json
+import sys
 import threading
 import time
 
@@ -18,12 +19,18 @@ TEMPO_DECISIONE = 108
 MAX_MESSAGGIO = 4 * 1024 * 1024
 # Scelta della bolla "rispondi nel terminale": nessuna decisione, l'hook esce subito in silenzio.
 TERMINALE = "terminale"
+# Eventi che dicono che a una richiesta si è già risposto nel terminale (vedi _chiudi_superate).
+DOPO_LA_RISPOSTA = ("PostToolUse", "PostToolUseFailure", "Stop", "UserPromptSubmit", "SessionEnd")
 
 
 class Server:
-    def __init__(self, al_cambio=lambda: None, tempo_decisione: float = TEMPO_DECISIONE):
+    def __init__(self, al_cambio=lambda: None, tempo_decisione: float = TEMPO_DECISIONE,
+                 chiudi_superate: bool = sys.platform != "win32"):
         self.al_cambio = al_cambio
         self.tempo_decisione = tempo_decisione
+        # Su Windows la card sparisce quando Claude Code chiude l'hook (hook.Genitore); su macOS
+        # Claude Code lo lascia vivo fino al timeout, quindi la si chiude dagli eventi che seguono.
+        self.chiudi_superate = chiudi_superate
         self.sessioni = Sessioni()
         self.richieste: dict[int, dict] = {}
         self._lock = threading.Lock()
@@ -60,6 +67,8 @@ class Server:
             finestra = None if finestre.esiste(nota) else finestre.finestra_del_client(conn)
             with self._lock:
                 self.sessioni.applica(ev, finestra=finestra)
+            if self.chiudi_superate:
+                self._chiudi_superate(ev)
             if aspetta_decisione(ev):
                 self._chiedi(conn, ev)
             self._notifica()
@@ -101,6 +110,26 @@ class Server:
             # Senza clic Claude Code chiede nel terminale: la sessione resta "in attesa".
             if r["_decisione"]:
                 self.sessioni.risolto(r["sessione"])
+
+    def _chiudi_superate(self, ev: dict) -> None:
+        """Toglie le card a cui si è già risposto nel terminale: l'esito dello stesso strumento
+        con lo stesso input (Consenti nel terminale), oppure la fine del turno o un nuovo prompt
+        (Nega). Solo richieste della stessa sessione e dello stesso agente."""
+        evento = ev.get("hook_event_name")
+        if evento not in DOPO_LA_RISPOSTA:
+            return
+        with self._lock:
+            for r in self.richieste.values():
+                e = r["_ev"]
+                if r["_pronta"].is_set() or e.get("session_id") != ev.get("session_id"):
+                    continue
+                if evento != "SessionEnd" and e.get("agent_id") != ev.get("agent_id"):
+                    continue
+                if evento.startswith("PostToolUse") and (
+                    e.get("tool_name") != ev.get("tool_name") or e.get("tool_input") != ev.get("tool_input")
+                ):
+                    continue
+                r["_pronta"].set()  # nessuna decisione: l'hook esce in silenzio
 
     def decidi(self, rid: int, scelta: str) -> bool:
         """`scelta`: "allow", "deny", le risposte alle domande in JSON, o TERMINALE."""

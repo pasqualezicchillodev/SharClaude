@@ -305,3 +305,65 @@ def test_chiave_creata_una_volta_sola(tmp_path, monkeypatch):
     for f in fili:
         f.join()
     assert len(set(chiavi)) == 1 and chiavi[0] == (tmp_path / "chiave").read_bytes()
+
+
+@pytest.fixture
+def chiude_superate(server):
+    server.chiudi_superate = True  # su Windows è spento: lo si prova lo stesso
+    yield server
+    server.chiudi_superate = sys.platform != "win32"
+
+
+@pytest.mark.parametrize("evento", ["PostToolUse", "PostToolUseFailure"])
+def test_consenti_nel_terminale_toglie_la_card(chiude_superate, evento):
+    server = chiude_superate
+    richiesta = {**PERMESSO, "session_id": "t1"}
+    p = lancia(richiesta, attendi=False)
+    try:
+        assert aspetta(lambda: server.stato_ui()["richiesta"])
+        lancia({**richiesta, "hook_event_name": evento, "tool_input": {"command": "altro"}})
+        time.sleep(0.5)
+        assert server.stato_ui()["richiesta"]  # un altro comando: la card resta
+        lancia({**richiesta, "hook_event_name": evento})
+        assert aspetta(lambda: server.stato_ui()["richiesta"] is None, entro=3)
+        p.wait(timeout=5)
+        assert p.stdout.read() == b""  # nessuna decisione
+    finally:
+        p.kill()
+        lancia({"session_id": "t1", "hook_event_name": "SessionEnd"})
+
+
+def test_nega_nel_terminale_toglie_la_card_alla_fine_del_turno(chiude_superate):
+    server = chiude_superate
+    richiesta = {**PERMESSO, "session_id": "t2"}
+    p = lancia(richiesta, attendi=False)
+    try:
+        assert aspetta(lambda: server.stato_ui()["richiesta"])
+        lancia({"session_id": "t2", "hook_event_name": "Stop", "agent_id": "a1"})  # un agente: non basta
+        lancia({"session_id": "altra", "hook_event_name": "Stop"})  # un'altra sessione: nemmeno
+        time.sleep(0.5)
+        assert server.stato_ui()["richiesta"]
+        lancia({"session_id": "t2", "hook_event_name": "Stop"})
+        assert aspetta(lambda: server.stato_ui()["richiesta"] is None, entro=3)
+        p.wait(timeout=5)
+        assert p.stdout.read() == b""
+    finally:
+        p.kill()
+        lancia({"session_id": "t2", "hook_event_name": "SessionEnd"})
+        lancia({"session_id": "altra", "hook_event_name": "SessionEnd"})
+
+
+def test_senza_chiudi_superate_la_card_resta(server):
+    server.chiudi_superate = False  # Windows: decide solo l'hook
+    richiesta = {**PERMESSO, "session_id": "t3"}
+    p = lancia(richiesta, attendi=False)
+    try:
+        assert aspetta(lambda: server.stato_ui()["richiesta"])
+        lancia({"session_id": "t3", "hook_event_name": "Stop"})
+        time.sleep(0.5)
+        assert server.stato_ui()["richiesta"]
+    finally:
+        server.chiudi_superate = sys.platform != "win32"
+        p.kill()
+        assert aspetta(lambda: server.stato_ui()["richiesta"] is None, entro=3)
+        lancia({"session_id": "t3", "hook_event_name": "SessionEnd"})
